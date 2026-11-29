@@ -13,7 +13,7 @@ import {
   matchAccount,
   onboardAccount,
 } from './onboarding';
-import { buildSignedOrder, buildSignedPositionExits, type ExtendedMarket } from './orders';
+import { buildSignedOrder, buildSignedPositionExits, maxAffordableQty, type ExtendedMarket } from './orders';
 import { executeArcDeposit, executeArcWithdraw, quoteArcDeposit, quoteArcWithdraw, type DepositQuote } from './funding';
 
 export interface ExtendedBalance {
@@ -480,13 +480,46 @@ export function useExtended(walletAddress: string) {
         const cap = num(fees[0]?.builderFeeRate);
         const builderFee = String(cap > 0 ? Math.min(EXTENDED_BUILDER_FEE, cap) : EXTENDED_BUILDER_FEE);
 
+        // Check the order against Extended's own prices and cost rule. If the size is only slightly too
+        // large (for example from the Max slider), trim it to fit instead of failing.
+        let size = args.size;
+        let trimmedNote = '';
+        if (!args.reduceOnly) {
+          const bal = await extendedRequest<Record<string, string>>('/api/v1/user/balance', { apiKey: session.apiKey }).catch(() => null);
+          const available = num(bal?.availableForTrade);
+          const fit = maxAffordableQty({
+            market,
+            side: args.side,
+            type: args.type,
+            limitPrice: args.price !== undefined ? String(args.price) : undefined,
+            leverage: args.leverage ?? 1,
+            available,
+            takerFeeRate,
+            builderFee,
+          });
+          const minSize = num(market.tradingConfig.minOrderSize);
+          if (size > fit.toNumber()) {
+            if (fit.toNumber() >= minSize && size <= fit.toNumber() * 1.15) {
+              trimmedNote = ` (size trimmed from ${size} to ${fit.toString()} to fit your balance)`;
+              size = fit.toNumber();
+            } else {
+              const coin = marketName.split('-')[0];
+              throw new Error(
+                fit.toNumber() >= minSize
+                  ? `Not enough balance for that size. The most you can open here is about ${fit.toString()} ${coin} at ${args.leverage ?? 1}x.`
+                  : `Not enough available balance to open this position at ${args.leverage ?? 1}x. Deposit more or lower the leverage.`,
+              );
+            }
+          }
+        }
+
         const body = buildSignedOrder(
           { vault: session.vault, publicKey: session.publicKey, privateKey: session.privateKey },
           {
             market,
             side: args.side,
             type: args.type,
-            qty: String(args.size),
+            qty: String(size),
             price: args.price !== undefined ? String(args.price) : undefined,
             reduceOnly: args.reduceOnly,
             takeProfit: args.takeProfit ? { triggerPrice: String(args.takeProfit) } : undefined,
@@ -500,7 +533,7 @@ export function useExtended(walletAddress: string) {
         setTimeout(refresh, 1500);
         setTimeout(() => void refreshHistory(), 2000);
         setTimeout(() => void refreshHistory(), 7000);
-        return { success: true, message: `${args.side === 'BUY' ? 'Buy' : 'Sell'} order sent for ${body.qty} ${marketName}` };
+        return { success: true, message: `${args.side === 'BUY' ? 'Buy' : 'Sell'} order sent for ${body.qty} ${marketName}${trimmedNote}` };
       } catch (e) {
         return { success: false, message: messageOf(e) };
       } finally {

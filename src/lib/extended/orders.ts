@@ -296,3 +296,44 @@ export function buildSignedPositionExits(account: SigningAccount, req: PositionE
     builderId: req.builderId,
   };
 }
+
+export interface AffordableQtyRequest {
+  market: ExtendedMarket & { tradingConfig: ExtendedMarket['tradingConfig'] & { riskFactorConfig?: { upperBound: string; riskFactor: string }[] } };
+  side: 'BUY' | 'SELL';
+  type: 'LIMIT' | 'MARKET';
+  limitPrice?: string;
+  leverage: number;
+  /** Available balance for trading, in USDC. */
+  available: Decimal.Value;
+  takerFeeRate: string;
+  builderFee: string;
+}
+
+/**
+ * The largest size Extended will accept for this order, using Extended's own order cost rule:
+ * margin rate x order price x size, plus the open loss (how far the order price is past the mark price),
+ * plus the maximum fee. Uses Extended's own prices, not our price feed. A small safety margin is left.
+ */
+export function maxAffordableQty(req: AffordableQtyRequest): Decimal {
+  const { market } = req;
+  const mark = new Decimal(market.marketStats.markPrice);
+  const price = req.type === 'MARKET' ? marketOrderPrice(market, req.side) : new Decimal(req.limitPrice ?? mark);
+  const openLossPerUnit = req.side === 'BUY' ? Decimal.max(price.minus(mark), 0) : Decimal.max(mark.minus(price), 0);
+  const feePerUnit = price.mul(new Decimal(req.takerFeeRate).plus(req.builderFee));
+  const budget = new Decimal(req.available).mul(0.985);
+  const step = market.tradingConfig.minOrderSizeChange;
+
+  const qtyFor = (marginRate: Decimal) => {
+    const perUnit = price.mul(marginRate).plus(openLossPerUnit).plus(feePerUnit);
+    return perUnit.gt(0) ? budget.div(perUnit) : new Decimal(0);
+  };
+
+  let qty = qtyFor(new Decimal(1).div(Math.max(req.leverage, 1)));
+  // Very large positions fall into higher margin tiers, so check the tier for this notional.
+  const tiers = market.tradingConfig.riskFactorConfig ?? [];
+  const tier = tiers.find((t) => new Decimal(t.upperBound).gte(qty.mul(price)));
+  if (tier && new Decimal(tier.riskFactor).gt(new Decimal(1).div(Math.max(req.leverage, 1)))) {
+    qty = qtyFor(new Decimal(tier.riskFactor));
+  }
+  return stepRound(qty, step, Decimal.ROUND_DOWN);
+}

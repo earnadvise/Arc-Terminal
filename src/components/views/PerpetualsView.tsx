@@ -153,7 +153,8 @@ export default function PerpetualsView() {
     // Catch an order that Extended would reject for cost, and say what size fits instead.
     const notional = parsedSize * entryRef;
     const needed = notional * orderCostPerUnit(leverage, orderType !== 'Limit');
-    if (ext.hasSession && needed > hlBalance) {
+    // The order is trimmed automatically when it is only a little over; refuse only clearly oversized orders here.
+    if (ext.hasSession && needed > hlBalance * 1.15) {
       const fits = Math.max(0, Math.floor(((hlBalance * 0.98) / orderCostPerUnit(leverage, orderType !== 'Limit') / entryRef) * 10000) / 10000);
       addNotification('error', 'Not enough balance', `This order needs about $${needed.toFixed(2)} (margin plus the price buffer and fees) but you have $${hlBalance.toFixed(2)}. At ${leverage}x, up to about ${fits} ${activePair.symbol.split('-')[0]} fits.`);
       return;
