@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { BrowserProvider } from 'ethers';
 import type { OpenOrder, Position } from '@/utils/mockData';
 import { ExtendedError, extendedRequest } from './api';
-import { EXTENDED_BUILDER_FEE, EXTENDED_BUILDER_ID, toMarketName } from './config';
+import { EXTENDED_BUILDER_FEE, EXTENDED_BUILDER_ID, EXTENDED_MAX_FEE_RATE, toMarketName } from './config';
 import {
   createApiKey,
   deriveKeysFromWallet,
@@ -243,7 +243,10 @@ export function useExtended(walletAddress: string) {
           apiKey: session.apiKey,
           query: { market: marketName, builderId: EXTENDED_BUILDER_ID },
         }).catch(() => [] as RawFee[]);
-        const takerFeeRate = fees[0]?.takerFeeRate ?? '0.00025';
+        // Sign the highest possible fee as a cap (Extended's rule since 29 Nov 2026), or the
+        // fetched rate if it is ever higher. The user is only charged their actual rate.
+        const fetchedRate = num(fees[0]?.takerFeeRate);
+        const takerFeeRate = fetchedRate > num(EXTENDED_MAX_FEE_RATE) ? String(fetchedRate) : EXTENDED_MAX_FEE_RATE;
         const cap = num(fees[0]?.builderFeeRate);
         const builderFee = String(cap > 0 ? Math.min(EXTENDED_BUILDER_FEE, cap) : EXTENDED_BUILDER_FEE);
 

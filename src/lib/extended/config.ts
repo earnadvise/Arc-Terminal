@@ -36,3 +36,11 @@ export const ORDER_TTL_MS = 60 * 60 * 1000;
 export const SETTLEMENT_BUFFER_MS = 14 * 24 * 60 * 60 * 1000;
 
 export const toMarketName = (symbol: string): string => `${symbol.split(/[-/]/)[0].toUpperCase()}-USD`;
+
+/**
+ * Highest fee rate (as a fraction) Extended's schedule can charge: 5.5 bps.
+ * Every order signs this as its fee cap, so a change in the user's tier or
+ * staking league can never cause a rejection (error 1128). The user is still
+ * charged only their actual rate; the builder fee is added on top.
+ */
+export const EXTENDED_MAX_FEE_RATE = '0.00055';
