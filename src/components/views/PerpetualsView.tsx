@@ -7,6 +7,7 @@ import TradingViewChart from './TradingViewChart';
 import { Search, Scale, CircleAlert, ShieldCheck, Loader2 } from 'lucide-react';
 import { useExtended } from '@/lib/extended/useExtended';
 import type { DepositQuote } from '@/lib/extended/funding';
+import { EXTENDED_BUILDER_FEE, EXTENDED_MAX_FEE_RATE, MARKET_ORDER_BUFFER } from '@/lib/extended/config';
 export default function PerpetualsView() {
   const {
     markets,
@@ -466,7 +467,11 @@ export default function PerpetualsView() {
                      return;
                    }
                    if (leverage > 0) {
-                     const maxPos = hlBalance * leverage;
+                     // Extended reserves margin plus the maximum fee on every order, and prices a market order
+                     // a little past the last price. Size the position so the whole order fits the balance.
+                     const costPerUnitOfPosition = 1 / leverage + Number(EXTENDED_MAX_FEE_RATE) + EXTENDED_BUILDER_FEE;
+                     const priceBuffer = orderType === 'Market' ? 1 + MARKET_ORDER_BUFFER : 1;
+                     const maxPos = (hlBalance * 0.99) / costPerUnitOfPosition / priceBuffer;
                      const targetPos = maxPos * (pct / 100);
                      setInputSize((Math.floor((targetPos / activePair.lastPrice) * 10000) / 10000).toString());
                    }
