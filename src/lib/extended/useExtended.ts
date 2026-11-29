@@ -73,6 +73,31 @@ interface RawFee {
 
 const EMPTY_BALANCE: ExtendedBalance = { equity: 0, available: 0, withdrawable: 0, unrealisedPnl: 0 };
 const storageKey = (address: string) => `extended:v1:${address.toLowerCase()}`;
+// The trading key is only kept for the life of this browser tab (sessionStorage), never in
+// localStorage, so a page reload does not need another signature but closing the tab locks it.
+const tabKeyName = (address: string) => `extended:tabkey:${address.toLowerCase()}`;
+const readTabKey = (address: string): { publicKey: string; privateKey: string } | null => {
+  try {
+    const raw = sessionStorage.getItem(tabKeyName(address));
+    return raw ? (JSON.parse(raw) as { publicKey: string; privateKey: string }) : null;
+  } catch {
+    return null;
+  }
+};
+const saveTabKey = (address: string, publicKey: string, privateKey: string) => {
+  try {
+    sessionStorage.setItem(tabKeyName(address), JSON.stringify({ publicKey, privateKey }));
+  } catch {
+    /* storage unavailable: the user simply signs again next time */
+  }
+};
+
+export interface UnlockProgress {
+  step: number;
+  total: number;
+  label: string;
+}
+
 const num = (v: string | number | undefined) => Number(v ?? 0) || 0;
 const toAppSymbol = (market: string) => `${market.split('-')[0]}-PERP`;
 
@@ -220,6 +245,7 @@ export function useExtended(walletAddress: string) {
   const [fills, setFills] = useState<ExtendedFill[]>([]);
   const [closedPositions, setClosedPositions] = useState<ExtendedClosedPosition[]>([]);
   const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [progress, setProgress] = useState<UnlockProgress | null>(null);
   const unlocked = useRef<Unlocked | null>(null);
   const stored = useRef<StoredSession | null>(null);
 
@@ -228,7 +254,14 @@ export function useExtended(walletAddress: string) {
     unlocked.current = null;
     stored.current = walletAddress ? readStored(walletAddress) : null;
     setHasSession(Boolean(stored.current));
-    setStatus('idle');
+    // Same tab, page reloaded: reuse the trading key so no signature is needed again.
+    const tabKey = walletAddress ? readTabKey(walletAddress) : null;
+    if (stored.current && tabKey && BigInt(tabKey.publicKey) === BigInt(stored.current.publicKey)) {
+      unlocked.current = { ...stored.current, privateKey: tabKey.privateKey };
+      setStatus('ready');
+    } else {
+      setStatus('idle');
+    }
     setBalance(EMPTY_BALANCE);
     setPositions([]);
     setOpenOrders([]);
@@ -321,10 +354,15 @@ export function useExtended(walletAddress: string) {
       if ((await signer.getAddress()).toLowerCase() !== walletAddress.toLowerCase()) {
         throw new Error('Switch your wallet to the connected account and try again.');
       }
+      const returning = Boolean(stored.current);
+      let total = returning ? 1 : 3;
+      setProgress({ step: 1, total, label: 'Confirm in your wallet: create your trading key' });
       const keys = await deriveKeysFromWallet(signer);
 
       let session = stored.current;
       if (!session || BigInt(session.publicKey) !== BigInt(keys.publicKey)) {
+        total = 3;
+        setProgress({ step: 2, total, label: 'Confirm in your wallet: find your Extended account' });
         // Extended answers 401/404 for a wallet that has no account yet, so treat that as "none".
         const accounts = await listAccounts(signer).catch((e) => {
           if (e instanceof ExtendedError && (e.httpStatus === 401 || e.httpStatus === 404)) return [];
@@ -335,7 +373,13 @@ export function useExtended(walletAddress: string) {
             'This wallet already has an Extended account created with a different key (for example a Starknet wallet), so it cannot trade here.',
           );
         }
-        const account = matchAccount(accounts, keys) ?? (await onboardAccount(signer, keys));
+        let account = matchAccount(accounts, keys);
+        if (!account) {
+          total = 4;
+          setProgress({ step: 3, total, label: 'Confirm in your wallet: create your Extended account' });
+          account = await onboardAccount(signer, keys);
+        }
+        setProgress({ step: total, total, label: 'Confirm in your wallet: create your access key' });
         const apiKey = await createApiKey(signer, account);
         session = { apiKey, vault: account.l2Vault, publicKey: keys.publicKey };
         localStorage.setItem(storageKey(walletAddress), JSON.stringify(session));
@@ -343,11 +387,14 @@ export function useExtended(walletAddress: string) {
         setHasSession(true);
       }
       unlocked.current = { ...session, privateKey: keys.privateKey };
+      saveTabKey(walletAddress, session.publicKey, keys.privateKey);
       setStatus('ready');
       return unlocked.current;
     } catch (e) {
       setStatus('idle');
       throw e;
+    } finally {
+      setProgress(null);
     }
   }, [walletAddress]);
 
@@ -533,7 +580,7 @@ export function useExtended(walletAddress: string) {
   );
 
   return {
-    status, hasSession, busy, balance, positions, openOrders, fills, closedPositions, historyLoaded, refreshHistory,
+    status, hasSession, busy, progress, balance, positions, openOrders, fills, closedPositions, historyLoaded, refreshHistory,
     connect, refresh, placeOrder, closePosition, cancelOrder, quoteDeposit, deposit, quoteWithdraw, withdraw,
   };
 }

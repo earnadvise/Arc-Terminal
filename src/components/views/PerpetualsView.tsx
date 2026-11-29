@@ -388,6 +388,11 @@ export default function PerpetualsView() {
             </div>
           </div>
 
+          {ext.progress && (
+            <div className="mb-3 rounded-lg border border-[#e5c07b]/30 bg-[#e5c07b]/10 px-3 py-2 text-[11px] font-semibold text-[#e5c07b]">
+              Step {ext.progress.step} of {ext.progress.total}: {ext.progress.label}
+            </div>
+          )}
           {regionBlocked && (
             <div className="mb-3 rounded-lg border border-[#ef4444]/30 bg-[#ef4444]/10 px-3 py-2 text-[11px] font-semibold text-[#ef4444]">
               Trading through Extended is not available in your region.
@@ -403,6 +408,7 @@ export default function PerpetualsView() {
                   disabled={ext.busy}
                   onClick={async () => {
                     try {
+                      addNotification('info', 'One-time setup', 'You will see up to 3 quick wallet signatures. They cost no gas and no funds move.');
                       await ext.connect();
                       await ext.refresh();
                       addNotification('success', 'Trading unlocked', 'Your Extended balance and positions are now loaded.');
@@ -412,7 +418,7 @@ export default function PerpetualsView() {
                   }}
                   className="px-2 py-0.5 rounded bg-[#e5c07b] text-slate-900 text-[10px] font-bold hover:bg-[#d4ae6a] disabled:opacity-50"
                 >
-                  {ext.busy ? 'Unlocking...' : 'Unlock'}
+                  {ext.progress ? `Step ${ext.progress.step}/${ext.progress.total}` : ext.busy ? 'Unlocking...' : 'Unlock'}
                 </button>
               )}
               
