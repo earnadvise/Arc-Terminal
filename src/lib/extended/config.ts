@@ -21,7 +21,7 @@ export const EXTENDED_STARKNET_DOMAIN: StarknetDomain = {
 export const EXTENDED_COLLATERAL_ID = '0x1';
 
 /** Builder code: public identifier of your Extended client account. */
-export const EXTENDED_BUILDER_ID = Number(process.env.NEXT_PUBLIC_EXTENDED_BUILDER_ID ?? '30');
+export const EXTENDED_BUILDER_ID = Number(process.env.NEXT_PUBLIC_EXTENDED_BUILDER_ID ?? '304668');
 
 /** Builder fee charged on top of Extended's taker fee, as a fraction (0.0005 = 0.05%). */
 export const EXTENDED_BUILDER_FEE = Number(process.env.NEXT_PUBLIC_EXTENDED_BUILDER_FEE ?? '0.0005');
