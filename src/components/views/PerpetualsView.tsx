@@ -5,14 +5,14 @@ import { useAppState } from '@/context/useAppState';
 import { toPng } from 'html-to-image';
 import TradingViewChart from './TradingViewChart';
 import { Search, Scale, CircleAlert, ShieldCheck, Loader2 } from 'lucide-react';
-import { useHyperliquid } from '@/lib/hyperliquid-kit';
+import { useExtended } from '@/lib/extended/useExtended';
+import type { DepositQuote } from '@/lib/extended/funding';
+import { EXTENDED_BUILDER_FEE, EXTENDED_MAX_FEE_RATE, MARKET_ORDER_BUFFER } from '@/lib/extended/config';
 export default function PerpetualsView() {
   const {
     markets,
     activePair,
     setActivePairBySymbol,
-    positions,
-    openOrders,
     history,
     walletConnected,
     balances,
@@ -22,24 +22,33 @@ export default function PerpetualsView() {
     setLeverage,
     marginMode,
     setMarginMode,
-    placeOrder,
-    closePosition,
-    adjustPositionMargin,
-    cancelOrder,
     connectWallet,
-    
-    
-    setTPSL,
     addNotification,
     walletAddress
   } = useAppState();
 
-  const { hlBalance, isProcessing, depositToHyperliquid, withdrawFromHyperliquid, fetchRealBalance } = useHyperliquid();
+  // Trading runs on Extended: balance, positions and orders come from the user's own Extended account.
+  const ext = useExtended(walletAddress);
+  const [regionBlocked, setRegionBlocked] = useState(false);
   React.useEffect(() => {
-    if (walletAddress) {
-      fetchRealBalance(walletAddress);
-    }
-  }, [walletAddress, fetchRealBalance]);
+    fetch('/api/geo')
+      .then((r) => r.json())
+      .then((d: { blocked?: boolean }) => setRegionBlocked(Boolean(d.blocked)))
+      .catch(() => undefined);
+  }, []);
+  const [historyView, setHistoryView] = useState<'closed' | 'fills'>('closed');
+  const historyStats = {
+    pnl: ext.closedPositions.reduce((sum, p) => sum + p.realisedPnl, 0),
+    wins: ext.closedPositions.filter((p) => p.realisedPnl > 0).length,
+    closedCount: ext.closedPositions.length,
+    fees: ext.fills.reduce((sum, f) => sum + f.fee, 0),
+  };
+  const formatHistoryTime = (ms: number) =>
+    ms ? new Date(ms).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-';
+  const positions = ext.positions;
+  const openOrders = ext.openOrders;
+  const hlBalance = ext.balance.available;
+  const isProcessing = ext.busy;
 
   const [searchTerm, setSearchTerm] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<'All' | 'Crypto' | 'Commodities' | 'Forex'>('All');
@@ -60,7 +69,8 @@ export default function PerpetualsView() {
   const [closeSizeInput, setCloseSizeInput] = useState<string>('');
   const shareCardRef = useRef<HTMLDivElement>(null);
     const [marginAction, setMarginAction] = useState<'deposit' | 'withdraw' | null>(null);
-    const [marginAmount, setMarginAmount] = useState<string>(''); const [depositChain, setDepositChain] = useState<string>('Arc');
+    const [marginAmount, setMarginAmount] = useState<string>('');
+    const [depositQuote, setDepositQuote] = useState<DepositQuote | null>(null); const [depositChain, setDepositChain] = useState<string>('Arc');
 
   const handleDownloadImage = async () => {
     if (shareCardRef.current) {
@@ -84,18 +94,28 @@ export default function PerpetualsView() {
   const parsedSize = parseFloat(inputSize) || 0;
   const positionSize = parsedSize * (orderType === 'Market' ? activePair.lastPrice : parsedPrice);
   const marginRequired = leverage > 0 ? positionSize / leverage : 0;
-  const feeEstimate = positionSize * 0.0006;
+  const feeEstimate = positionSize * 0.00075;
   const calculatedLiqPrice = tradeSide === 'LONG'
     ? parsedPrice * (1 - (1 / leverage) * 0.95)
     : parsedPrice * (1 + (1 / leverage) * 0.95);
 
-  const handlePlaceOrder = async () => {
-    await placeOrder(
-      tradeSide,
-      orderType === 'Market' ? 'MARKET' : orderType === 'Stop' ? 'STOP' : 'LIMIT',
-      parsedPrice,
-      parsedSize,
-    );
+  const handlePlaceOrder = async (side: 'LONG' | 'SHORT') => {
+    if (!walletConnected) { addNotification('error', 'Wallet', 'Connect your wallet first.'); return; }
+    if (orderType !== 'Market' && orderType !== 'Limit') {
+      addNotification('warning', 'Order type', `${orderType} orders are not available yet. Use Market or Limit.`);
+      return;
+    }
+    if (parsedSize <= 0) { addNotification('error', 'Order', 'Enter a size.'); return; }
+    addNotification('info', 'Confirm in wallet', 'Sign the request in your wallet to continue.');
+    const res = await ext.placeOrder({
+      symbol: activePair.symbol,
+      side,
+      type: orderType === 'Market' ? 'MARKET' : 'LIMIT',
+      size: parsedSize,
+      price: orderType === 'Limit' ? parsedPrice : undefined,
+      leverage,
+    });
+    addNotification(res.success ? 'success' : 'error', res.success ? 'Order Placed' : 'Execution Failed', res.message);
   };
 
   const filteredPairs = markets.filter(m => {
@@ -350,16 +370,39 @@ export default function PerpetualsView() {
             </div>
           </div>
 
+          {regionBlocked && (
+            <div className="mb-3 rounded-lg border border-[#ef4444]/30 bg-[#ef4444]/10 px-3 py-2 text-[11px] font-semibold text-[#ef4444]">
+              Trading through Extended is not available in your region.
+            </div>
+          )}
+
           {/* Avbl Balance & 1CT */}
           <div className="flex justify-between items-center text-xs font-semibold mb-3 px-1">
             <div className="flex items-center gap-3">
               <span className="text-slate-500">Avbl <span className="text-slate-900 dark:text-white">{hlBalance.toLocaleString(undefined, { minimumFractionDigits: 2 })} USDC</span></span>
+              {walletConnected && !ext.hasSession && (
+                <button
+                  disabled={ext.busy}
+                  onClick={async () => {
+                    try {
+                      await ext.connect();
+                      await ext.refresh();
+                      addNotification('success', 'Trading unlocked', 'Your Extended balance and positions are now loaded.');
+                    } catch (e) {
+                      addNotification('error', 'Unlock failed', e instanceof Error ? e.message : 'Could not unlock trading.');
+                    }
+                  }}
+                  className="px-2 py-0.5 rounded bg-[#e5c07b] text-slate-900 text-[10px] font-bold hover:bg-[#d4ae6a] disabled:opacity-50"
+                >
+                  {ext.busy ? 'Unlocking...' : 'Unlock'}
+                </button>
+              )}
               
               
             </div>
             <div className="flex items-center gap-2">
-                <button className="text-[#e5c07b] hover:text-slate-900 dark:hover:text-white transition-colors" title="Deposit" onClick={async () => { setMarginAction('deposit'); setMarginAmount(''); }}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v8M8 12h8"/></svg></button>
-                <button className="text-[#e5c07b] hover:text-slate-900 dark:hover:text-white transition-colors" title="Withdraw" onClick={async () => { setMarginAction('withdraw'); setMarginAmount(''); }}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/></svg></button>
+                <button className="text-[#e5c07b] hover:text-slate-900 dark:hover:text-white transition-colors" title="Deposit" onClick={async () => { setMarginAction('deposit'); setMarginAmount(''); setDepositQuote(null); }}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v8M8 12h8"/></svg></button>
+                <button className="text-[#e5c07b] hover:text-slate-900 dark:hover:text-white transition-colors" title="Withdraw" onClick={async () => { setMarginAction('withdraw'); setMarginAmount(''); setDepositQuote(null); }}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/></svg></button>
               </div>
           </div>
 
@@ -424,7 +467,11 @@ export default function PerpetualsView() {
                      return;
                    }
                    if (leverage > 0) {
-                     const maxPos = hlBalance * leverage;
+                     // Extended reserves margin plus the maximum fee on every order, and prices a market order
+                     // a little past the last price. Size the position so the whole order fits the balance.
+                     const costPerUnitOfPosition = 1 / leverage + Number(EXTENDED_MAX_FEE_RATE) + EXTENDED_BUILDER_FEE;
+                     const priceBuffer = orderType === 'Market' ? 1 + MARKET_ORDER_BUFFER : 1;
+                     const maxPos = (hlBalance * 0.99) / costPerUnitOfPosition / priceBuffer;
                      const targetPos = maxPos * (pct / 100);
                      setInputSize((Math.floor((targetPos / activePair.lastPrice) * 10000) / 10000).toString());
                    }
@@ -453,7 +500,7 @@ export default function PerpetualsView() {
             </div>
             <div className="flex justify-between">
               <span>Taker / Maker Fee</span>
-              <span className="text-slate-900 dark:text-white number-mono">0.06% / 0.02%</span>
+              <span className="text-slate-900 dark:text-white number-mono">0.075% / 0.00%</span>
             </div>
             <div className="flex justify-between">
               <span>Est. Fee</span>
@@ -463,14 +510,14 @@ export default function PerpetualsView() {
 
           <div className="flex gap-2">
               <button
-                onClick={async () => { setTradeSide('LONG'); handlePlaceOrder(); }}
+                onClick={async () => { setTradeSide('LONG'); handlePlaceOrder('LONG'); }}
               disabled={isProcessing}
                 className="flex-1 py-3 rounded text-sm font-bold bg-[#10b981] hover:bg-[#059669] text-slate-900 dark:text-white transition-colors shadow-lg shadow-[#10b981]/20 flex flex-col items-center justify-center leading-tight disabled:opacity-50"
               >
                 {isProcessing && tradeSide === 'LONG' ? <Loader2 size={16} className="animate-spin" /> : <span>Buy / Long</span>}
               </button>
               <button
-                onClick={async () => { setTradeSide('SHORT'); handlePlaceOrder(); }}
+                onClick={async () => { setTradeSide('SHORT'); handlePlaceOrder('SHORT'); }}
                 disabled={isProcessing}
                 className="flex-1 py-3 rounded text-sm font-bold bg-[#ef4444] hover:bg-[#dc2626] text-slate-900 dark:text-white transition-colors shadow-lg shadow-[#ef4444]/20 flex flex-col items-center justify-center leading-tight disabled:opacity-50"
               >
@@ -599,7 +646,7 @@ export default function PerpetualsView() {
                 if (tpPrice || slPrice) {
                   const tp = tpPrice ? parseFloat(tpPrice) : 0;
                   const sl = slPrice ? parseFloat(slPrice) : 0;
-                  setTPSL(tpSlPosition.symbol, tp, sl);
+                  addNotification('info', 'TP/SL', 'Take profit and stop loss for Extended positions are coming soon.');
                 }
                 setTpPrice('');
                 setSlPrice('');
@@ -676,7 +723,9 @@ export default function PerpetualsView() {
               <button onClick={async () => {
                 const amt = parseFloat(closeSizeInput);
                 if (!isNaN(amt) && amt > 0) {
-                  closePosition(closingPosition.id, amt);
+                  ext.closePosition(closingPosition.id, amt).then((res) =>
+                    addNotification(res.success ? 'success' : 'error', res.success ? 'Closing Position' : 'Close Failed', res.message),
+                  );
                 }
                 setClosingPosition(null);
               }} className="flex-1 py-2.5 rounded-xl text-sm font-bold text-slate-900 dark:text-white bg-[#ef4444] hover:bg-[#dc2626] transition-colors shadow-lg shadow-[#ef4444]/30">Confirm Close</button>
@@ -743,14 +792,15 @@ export default function PerpetualsView() {
                             {isGain ? '+' : ''}${pos.unrealizedPnl.toFixed(2)}
                           </td>
                           <td className="text-right pr-4 flex items-center justify-end gap-1 pt-2">
-                            <button onClick={() => setTpSlPosition(pos)} className="px-2 py-1 text-[10px] font-bold text-slate-500 dark:text-[#8a8a9e] hover:text-slate-900 dark:text-white hover:bg-slate-200 dark:hover:bg-slate-200 dark:bg-[#1f1f2e] border border-slate-200 dark:border-[#1e1e24] rounded transition-all" title="Set TP/SL">TP/SL</button>
+                            <button onClick={() => addNotification('info', 'TP/SL', 'Take profit and stop loss for Extended positions are coming soon.')} className="px-2 py-1 text-[10px] font-bold text-slate-500 dark:text-[#8a8a9e] hover:text-slate-900 dark:text-white hover:bg-slate-200 dark:hover:bg-slate-200 dark:bg-[#1f1f2e] border border-slate-200 dark:border-[#1e1e24] rounded transition-all" title="Set TP/SL">TP/SL</button>
                             <button onClick={() => setSharePosition(pos)} className="p-1 text-[#e5c07b] hover:bg-[#e5c07b]/10 border border-[#e5c07b]/30 rounded transition-all" title="Share PnL">
                               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
                             </button>
                             <button onClick={async () => {
-                              await closePosition(pos.id);
-                              await new Promise(r => setTimeout(r, 8000));
-                              await placeOrder(pos.side === 'LONG' ? 'SHORT' : 'LONG', 'MARKET', pos.markPrice, pos.size, pos.symbol, false, true);
+                              const closed = await ext.closePosition(pos.id);
+                              if (!closed.success) { addNotification('error', 'Reverse Failed', closed.message); return; }
+                              const reopened = await ext.placeOrder({ symbol: pos.symbol, side: pos.side === 'LONG' ? 'SHORT' : 'LONG', type: 'MARKET', size: pos.size, leverage: pos.leverage });
+                              addNotification(reopened.success ? 'success' : 'error', reopened.success ? 'Position Reversed' : 'Reverse Failed', reopened.message);
                             }} className="px-2 py-1 text-[10px] font-semibold text-[#f59e0b] hover:bg-[#f59e0b]/10 border border-[#f59e0b]/30 rounded transition-all" title="Reverse Position">Reverse</button>
                             <button onClick={async () => {
                               setClosingPosition(pos);
@@ -783,7 +833,7 @@ export default function PerpetualsView() {
                         <td className="py-2 pl-4">
                           <div className="font-bold text-slate-900 dark:text-white">{order.symbol}</div>
                           <div className={`text-[9px] font-bold ${order.side === 'BUY' ? 'text-[#10b981]' : 'text-[#ef4444]'}`}>
-                            {order.side === 'BUY' ? 'LONG' : 'SHORT'} {Number(order.leverage).toLocaleString(undefined, { maximumFractionDigits: 2 })}x
+                            {order.side === 'BUY' ? 'LONG' : 'SHORT'}{order.leverage > 0 ? ` ${Number(order.leverage).toLocaleString(undefined, { maximumFractionDigits: 2 })}x` : ''}
                           </div>
                         </td>
                         <td className="text-slate-700 dark:text-slate-300">{order.type === 'TPSL' ? 'TP/SL' : order.type}</td>
@@ -799,7 +849,7 @@ export default function PerpetualsView() {
                         </td>
                         <td className="number-mono text-slate-900 dark:text-white">{order.amount}</td>
                         <td className="text-right pr-4 py-1.5 flex items-center justify-end">
-                          <button onClick={() => cancelOrder(order.id)} className="px-2 py-1 text-[10px] font-bold text-[#ef4444] border border-[#ef4444]/30 bg-[#ef4444]/10 rounded hover:bg-[#ef4444]/20 transition-all">Cancel</button>
+                          <button onClick={() => ext.cancelOrder(order.id).then((res) => { if (!res.success) addNotification('error', 'Cancel Failed', res.message); })} className="px-2 py-1 text-[10px] font-bold text-[#ef4444] border border-[#ef4444]/30 bg-[#ef4444]/10 rounded hover:bg-[#ef4444]/20 transition-all">Cancel</button>
                         </td>
                       </tr>
                     ))}
@@ -808,31 +858,96 @@ export default function PerpetualsView() {
                 </table>
               )}
               {activeBottomTab === 'TradeHistory' && (
-                <table className="w-full text-left text-xs whitespace-nowrap">
-                  <thead className="sticky top-0 bg-white dark:bg-[#121216] z-10">
-                    <tr className="text-slate-500 dark:text-[#8a8a9e] font-bold uppercase text-[10px]">
-                      <th className="py-2 pl-4 font-medium">Time</th>
-                      <th className="font-medium">Market</th>
-                      <th className="font-medium">Action</th>
-                      <th className="font-medium">Price</th>
-                      <th className="font-medium text-right pr-4">PnL</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200 dark:divide-[#1f1f2e]">
-                    {history.map((item: any) => (
-                      <tr key={item.id} className="hover:bg-slate-200 dark:hover:bg-[#1f1f2e]/50 transition-colors">
-                        <td className="py-2 pl-4 text-slate-500 dark:text-[#8a8a9e]">{item.time}</td>
-                        <td className="font-bold text-slate-900 dark:text-white">{item.pair || item.symbol}</td>
-                        <td className={`font-bold ${String(item.side || item.action).includes('Buy') || String(item.side || item.action).includes('Long') ? 'text-[#10b981]' : String(item.side || item.action).includes('Sell') || String(item.side || item.action).includes('Short') ? 'text-[#ef4444]' : 'text-slate-500 dark:text-[#8a8a9e]'}`}>{item.side || item.action}</td>
-                        <td className="number-mono text-slate-700 dark:text-slate-300">{item.price ? `${item.price.toString().startsWith('$') ? item.price : '$' + Number(item.price).toLocaleString()}` : '-'}</td>
-                        <td className={`text-right pr-4 font-bold number-mono ${item.realizedPnl && Number(item.realizedPnl) > 0 ? 'text-[#10b981]' : item.realizedPnl && Number(item.realizedPnl) < 0 ? 'text-[#ef4444]' : 'text-slate-500 dark:text-[#8a8a9e]'}`}>
-                          {item.realizedPnl ? `${Number(item.realizedPnl) > 0 ? '+' : ''}$${Number(item.realizedPnl).toFixed(2)}` : '-'}
-                        </td>
-                      </tr>
-                    ))}
-                    {history.length === 0 && <tr><td colSpan={5} className="text-center text-slate-500 dark:text-[#8a8a9e] py-8 text-xs">No trade history</td></tr>}
-                  </tbody>
-                </table>
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b border-slate-200 dark:border-[#1f1f2e]">
+                    <div className="flex items-center gap-1">
+                      {([
+                        { id: 'closed', label: 'Closed positions' },
+                        { id: 'fills', label: 'Fills' },
+                      ] as const).map((v) => (
+                        <button
+                          key={v.id}
+                          onClick={() => setHistoryView(v.id)}
+                          className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-colors ${historyView === v.id ? 'bg-[#e5c07b] text-slate-900' : 'text-slate-500 dark:text-[#8a8a9e] hover:bg-slate-100 dark:hover:bg-[#1f1f2e]'}`}
+                        >
+                          {v.label}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex items-center gap-4 text-[10px] font-semibold text-slate-500 dark:text-[#8a8a9e]">
+                      <span>Realised PnL <span className={`number-mono font-bold ${historyStats.pnl > 0 ? 'text-[#10b981]' : historyStats.pnl < 0 ? 'text-[#ef4444]' : 'text-slate-900 dark:text-white'}`}>{historyStats.pnl > 0 ? '+' : historyStats.pnl < 0 ? '-' : ''}${Math.abs(historyStats.pnl).toFixed(2)}</span></span>
+                      <span>Win rate <span className="number-mono font-bold text-slate-900 dark:text-white">{historyStats.closedCount ? `${Math.round((historyStats.wins / historyStats.closedCount) * 100)}%` : '-'}</span></span>
+                      <span>Fees <span className="number-mono font-bold text-slate-900 dark:text-white">${historyStats.fees.toFixed(2)}</span></span>
+                    </div>
+                  </div>
+                  {!walletConnected || !ext.hasSession ? (
+                    <div className="text-center text-slate-500 dark:text-[#8a8a9e] py-8 text-xs">Click Unlock next to Avbl to load your trade history.</div>
+                  ) : !ext.historyLoaded ? (
+                    <div className="text-center text-slate-500 dark:text-[#8a8a9e] py-8 text-xs">Loading trade history...</div>
+                  ) : historyView === 'closed' ? (
+                    <table className="w-full text-left text-xs whitespace-nowrap">
+                      <thead className="sticky top-0 bg-white dark:bg-[#121216] z-10">
+                        <tr className="text-slate-500 dark:text-[#8a8a9e] font-bold uppercase text-[10px]">
+                          <th className="py-2 pl-4 font-medium">Closed</th>
+                          <th className="font-medium">Market</th>
+                          <th className="font-medium">Side</th>
+                          <th className="font-medium">Size</th>
+                          <th className="font-medium">Entry / Exit</th>
+                          <th className="font-medium text-right pr-4">PnL</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200 dark:divide-[#1f1f2e]">
+                        {ext.closedPositions.map((p) => (
+                          <tr key={p.key} className="hover:bg-slate-200 dark:hover:bg-[#1f1f2e]/50 transition-colors">
+                            <td className="py-2 pl-4 text-slate-500 dark:text-[#8a8a9e]">{formatHistoryTime(p.closedTime)}</td>
+                            <td className="font-bold text-slate-900 dark:text-white">{p.market.split('-')[0]}-PERP</td>
+                            <td className={`font-bold ${p.side === 'LONG' ? 'text-[#10b981]' : 'text-[#ef4444]'}`}>
+                              {p.side === 'LONG' ? 'Long' : 'Short'}{p.leverage > 0 ? ` ${p.leverage}x` : ''}
+                              {p.exitType !== 'TRADE' && <span className="ml-1 px-1 rounded bg-[#ef4444]/15 text-[#ef4444] text-[9px]">{p.exitType === 'LIQUIDATION' ? 'LIQ' : 'ADL'}</span>}
+                            </td>
+                            <td className="number-mono text-slate-700 dark:text-slate-300">{p.size}</td>
+                            <td className="number-mono text-slate-700 dark:text-slate-300">${p.openPrice.toLocaleString()} <span className="text-slate-400">→</span> ${p.exitPrice.toLocaleString()}</td>
+                            <td className={`text-right pr-4 font-bold number-mono ${p.realisedPnl > 0 ? 'text-[#10b981]' : p.realisedPnl < 0 ? 'text-[#ef4444]' : 'text-slate-500 dark:text-[#8a8a9e]'}`}>
+                              {p.realisedPnl > 0 ? '+' : p.realisedPnl < 0 ? '-' : ''}${Math.abs(p.realisedPnl).toFixed(2)}
+                            </td>
+                          </tr>
+                        ))}
+                        {ext.closedPositions.length === 0 && <tr><td colSpan={6} className="text-center text-slate-500 dark:text-[#8a8a9e] py-8 text-xs">No closed positions yet. Close a position and it appears here with its PnL.</td></tr>}
+                      </tbody>
+                    </table>
+                  ) : (
+                    <table className="w-full text-left text-xs whitespace-nowrap">
+                      <thead className="sticky top-0 bg-white dark:bg-[#121216] z-10">
+                        <tr className="text-slate-500 dark:text-[#8a8a9e] font-bold uppercase text-[10px]">
+                          <th className="py-2 pl-4 font-medium">Time</th>
+                          <th className="font-medium">Market</th>
+                          <th className="font-medium">Side</th>
+                          <th className="font-medium">Size</th>
+                          <th className="font-medium">Price</th>
+                          <th className="font-medium">Value</th>
+                          <th className="font-medium text-right pr-4">Fee</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200 dark:divide-[#1f1f2e]">
+                        {ext.fills.map((f) => (
+                          <tr key={f.key} className="hover:bg-slate-200 dark:hover:bg-[#1f1f2e]/50 transition-colors">
+                            <td className="py-2 pl-4 text-slate-500 dark:text-[#8a8a9e]">{formatHistoryTime(f.time)}</td>
+                            <td className="font-bold text-slate-900 dark:text-white">{f.market.split('-')[0]}-PERP</td>
+                            <td className={`font-bold ${f.side === 'BUY' ? 'text-[#10b981]' : 'text-[#ef4444]'}`}>
+                              {f.side === 'BUY' ? 'Buy' : 'Sell'}
+                              <span className="ml-1 text-[9px] font-semibold text-slate-400">{f.tradeType !== 'TRADE' ? (f.tradeType === 'LIQUIDATION' ? 'LIQ' : 'ADL') : f.isTaker ? 'Taker' : 'Maker'}</span>
+                            </td>
+                            <td className="number-mono text-slate-700 dark:text-slate-300">{f.qty}</td>
+                            <td className="number-mono text-slate-700 dark:text-slate-300">${f.price.toLocaleString()}</td>
+                            <td className="number-mono text-slate-700 dark:text-slate-300">${f.value.toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
+                            <td className="text-right pr-4 number-mono text-slate-500 dark:text-[#8a8a9e]">${f.fee.toFixed(4)}</td>
+                          </tr>
+                        ))}
+                        {ext.fills.length === 0 && <tr><td colSpan={7} className="text-center text-slate-500 dark:text-[#8a8a9e] py-8 text-xs">No fills yet. Your executed trades appear here.</td></tr>}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
               )}
             </div>
           </div>
@@ -842,14 +957,14 @@ export default function PerpetualsView() {
           <div className="bg-white dark:bg-[#121216] border border-slate-200 dark:border-[#1e1e24] rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl relative">
             <div className="p-5 border-b border-slate-100 dark:border-[#1e1e24] flex justify-between items-center bg-slate-50 dark:bg-[#0c0c10]">
               <h3 className="font-bold text-slate-800 dark:text-slate-100">{marginAction === 'deposit' ? 'Deposit Margin' : 'Withdraw Margin'}</h3>
-              <button onClick={() => setMarginAction(null)} className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:text-slate-700 dark:text-slate-300 transition-colors">
+              <button onClick={() => { setMarginAction(null); setDepositQuote(null); }} className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:text-slate-700 dark:text-slate-300 transition-colors">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
               </button>
             </div>
             <div className="p-5">
               <div className="flex items-center gap-2 mb-4">
                 <span className="font-black text-slate-800 dark:text-slate-100">Margin Account</span>
-                <span className="text-xs font-bold text-slate-500 dark:text-[#8a8a9e]">Available: {marginAction === 'deposit' ? balances.walletUSDC.toLocaleString() : hlBalance.toLocaleString()}</span>
+                <span className="text-xs font-bold text-slate-500 dark:text-[#8a8a9e]">Available: {(marginAction === 'deposit' ? balances.walletUSDC : ext.balance.withdrawable).toLocaleString()}</span>
               </div>
               <div className="space-y-3"> 
                 <div>
@@ -858,33 +973,47 @@ export default function PerpetualsView() {
                     <input
                       type="text"
                       value={marginAmount}
-                      onChange={e => setMarginAmount(e.target.value)}
+                      onChange={e => { setMarginAmount(e.target.value); setDepositQuote(null); }}
                       className="w-full pl-3 pr-16 py-2 bg-slate-50 dark:bg-[#0c0c10] border border-slate-200 dark:border-[#1e1e24] focus:border-[#e5c07b]/50 focus:ring-2 focus:ring-[#e5c07b]/20 rounded-lg text-sm font-bold number-mono text-slate-900 dark:text-white outline-none transition-all"
                     />
                     <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-1">
-                      <button onClick={() => setMarginAmount((marginAction === 'deposit' ? balances.walletUSDC : hlBalance).toString())} className="px-2 py-1 bg-[#1e1e24] text-[#e5c07b] rounded text-[10px] font-bold">MAX</button>
+                      <button onClick={() => setMarginAmount((marginAction === 'deposit' ? balances.walletUSDC : ext.balance.withdrawable).toString())} className="px-2 py-1 bg-[#1e1e24] text-[#e5c07b] rounded text-[10px] font-bold">MAX</button>
                     </div>
                   </div>
                 </div>
+                {depositQuote && (
+                  <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-[#18181c] border border-slate-200 dark:border-[#1e1e24] rounded-lg p-3">
+                    {marginAction === 'deposit'
+                      ? `Bridge fee: ${depositQuote.fee} USDC. You send ${depositQuote.amount} USDC from Arc to your Extended account. It usually arrives within about a minute.`
+                      : `Bridge fee: ${depositQuote.fee} USDC. You withdraw ${depositQuote.amount} USDC from Extended to your Arc wallet. It usually arrives within about 5 minutes.`}
+                  </div>
+                )}
               </div>
             </div>
             <div className="p-4 bg-slate-50 dark:bg-[#0c0c10] border-t border-slate-100 dark:border-[#1e1e24] flex gap-3">
-              <button onClick={() => setMarginAction(null)} className="flex-1 py-2.5 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 bg-white dark:bg-[#121216] border border-slate-200 dark:border-[#1e1e24] hover:bg-slate-50 dark:hover:bg-[#1f1f2e] transition-colors">Cancel</button>
+              <button onClick={() => { setMarginAction(null); setDepositQuote(null); }} className="flex-1 py-2.5 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 bg-white dark:bg-[#121216] border border-slate-200 dark:border-[#1e1e24] hover:bg-slate-50 dark:hover:bg-[#1f1f2e] transition-colors">Cancel</button>
                                             <button 
                 onClick={async () => {
-                  const amt = parseFloat(marginAmount);
-                  if (!isNaN(amt) && amt > 0) {
-                    if (marginAction === 'deposit') {
-                      await depositToHyperliquid(amt, 'Arc', walletAddress);
-                    } else {
-                      await withdrawFromHyperliquid(amt, 'Arc', walletAddress);
-                    }
+                  const isDeposit = marginAction === 'deposit';
+                  if (!depositQuote) {
+                    const { quote, message } = isDeposit
+                      ? await ext.quoteDeposit(marginAmount.trim())
+                      : await ext.quoteWithdraw(marginAmount.trim());
+                    if (quote) { setDepositQuote(quote); } else { addNotification('error', isDeposit ? 'Deposit' : 'Withdraw', message); }
+                    return;
                   }
-                  setMarginAction(null);
+                  const res = isDeposit ? await ext.deposit(depositQuote) : await ext.withdraw(depositQuote);
+                  addNotification(
+                    res.success ? 'success' : 'error',
+                    res.success ? (isDeposit ? 'Deposit Sent' : 'Withdrawal Requested') : (isDeposit ? 'Deposit Failed' : 'Withdrawal Failed'),
+                    res.message,
+                  );
+                  setDepositQuote(null);
+                  if (res.success) setMarginAction(null);
                 }} 
                 disabled={isProcessing}
                 className="flex-1 py-2.5 rounded-xl text-sm font-bold text-slate-900 bg-[#e5c07b] hover:bg-[#d4ae6a] transition-colors shadow-lg shadow-[#e5c07b]/30 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
-                {isProcessing ? <Loader2 size={16} className="animate-spin" /> : 'Confirm'}
+                {isProcessing ? <Loader2 size={16} className="animate-spin" /> : depositQuote ? (marginAction === 'deposit' ? 'Confirm Deposit' : 'Confirm Withdrawal') : 'Get Quote'}
               </button>
             </div>
           </div>
