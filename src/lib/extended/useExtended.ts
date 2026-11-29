@@ -101,6 +101,94 @@ const toPosition = (p: RawPosition): Position => ({
   marginMode: 'CROSS',
 });
 
+export interface ExtendedFill {
+  key: string;
+  time: number;
+  market: string;
+  side: 'BUY' | 'SELL';
+  qty: number;
+  price: number;
+  value: number;
+  fee: number;
+  isTaker: boolean;
+  tradeType: string;
+}
+
+export interface ExtendedClosedPosition {
+  key: string;
+  market: string;
+  side: 'LONG' | 'SHORT';
+  size: number;
+  openPrice: number;
+  exitPrice: number;
+  leverage: number;
+  realisedPnl: number;
+  openedTime: number;
+  closedTime: number;
+  exitType: string;
+}
+
+interface RawFill {
+  market: string;
+  side: string;
+  price?: string;
+  averagePrice?: string;
+  qty?: string;
+  filledQty?: string;
+  value?: string;
+  fee?: string;
+  isTaker?: boolean;
+  tradeType?: string;
+  createdTime?: number;
+}
+
+interface RawClosedPosition {
+  market: string;
+  side: string;
+  size?: string;
+  maxPositionSize?: string;
+  openPrice?: string;
+  exitPrice?: string;
+  leverage?: string;
+  realisedPnl?: string;
+  exitType?: string;
+  createdTime?: number;
+  closedTime?: number;
+}
+
+/** Extended documents some timestamps in seconds and others in milliseconds. Normalise to milliseconds. */
+const toMillis = (t: number | undefined) => {
+  const n = Number(t ?? 0);
+  return n > 0 && n < 1e12 ? n * 1000 : n;
+};
+
+const toFill = (f: RawFill, i: number): ExtendedFill => ({
+  key: `${f.createdTime ?? 0}-${i}`,
+  time: toMillis(f.createdTime),
+  market: f.market,
+  side: String(f.side).toUpperCase() === 'SELL' ? 'SELL' : 'BUY',
+  qty: num(f.qty ?? f.filledQty),
+  price: num(f.price ?? f.averagePrice),
+  value: num(f.value),
+  fee: num(f.fee),
+  isTaker: Boolean(f.isTaker),
+  tradeType: String(f.tradeType ?? 'TRADE').toUpperCase(),
+});
+
+const toClosedPosition = (p: RawClosedPosition, i: number): ExtendedClosedPosition => ({
+  key: `${p.closedTime ?? 0}-${i}`,
+  market: p.market,
+  side: String(p.side).toUpperCase() === 'SHORT' ? 'SHORT' : 'LONG',
+  size: num(p.maxPositionSize ?? p.size),
+  openPrice: num(p.openPrice),
+  exitPrice: num(p.exitPrice),
+  leverage: num(p.leverage),
+  realisedPnl: num(p.realisedPnl),
+  openedTime: toMillis(p.createdTime),
+  closedTime: toMillis(p.closedTime),
+  exitType: String(p.exitType ?? 'TRADE').toUpperCase(),
+});
+
 const readStored = (address: string): StoredSession | null => {
   try {
     const raw = localStorage.getItem(storageKey(address));
@@ -119,6 +207,9 @@ export function useExtended(walletAddress: string) {
   const [balance, setBalance] = useState<ExtendedBalance>(EMPTY_BALANCE);
   const [positions, setPositions] = useState<Position[]>([]);
   const [openOrders, setOpenOrders] = useState<OpenOrder[]>([]);
+  const [fills, setFills] = useState<ExtendedFill[]>([]);
+  const [closedPositions, setClosedPositions] = useState<ExtendedClosedPosition[]>([]);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
   const unlocked = useRef<Unlocked | null>(null);
   const stored = useRef<StoredSession | null>(null);
 
@@ -131,7 +222,36 @@ export function useExtended(walletAddress: string) {
     setBalance(EMPTY_BALANCE);
     setPositions([]);
     setOpenOrders([]);
+    setFills([]);
+    setClosedPositions([]);
+    setHistoryLoaded(false);
   }, [walletAddress]);
+
+  /** Trade history: individual fills plus closed positions (which carry the realised PnL). */
+  const refreshHistory = useCallback(async () => {
+    const apiKey = stored.current?.apiKey;
+    if (!apiKey) return;
+    try {
+      const [rawFills, rawClosed] = await Promise.all([
+        extendedRequest<RawFill[]>('/api/v1/user/trades', { apiKey, query: { limit: 100 } }).catch(() => null),
+        extendedRequest<RawClosedPosition[]>('/api/v1/user/positions/history', { apiKey, query: { limit: 100 } }).catch(() => null),
+      ]);
+      if (Array.isArray(rawFills)) {
+        setFills(rawFills.map(toFill).sort((a, b) => b.time - a.time));
+      }
+      if (Array.isArray(rawClosed)) {
+        setClosedPositions(
+          rawClosed
+            .filter((p) => Number(p.closedTime ?? 0) > 0)
+            .map(toClosedPosition)
+            .sort((a, b) => b.closedTime - a.closedTime),
+        );
+      }
+      setHistoryLoaded(true);
+    } catch (e) {
+      console.warn('[extended] history refresh failed', messageOf(e));
+    }
+  }, []);
 
   const refresh = useCallback(async () => {
     const apiKey = stored.current?.apiKey;
@@ -170,8 +290,15 @@ export function useExtended(walletAddress: string) {
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') refresh();
     }, 5000);
-    return () => clearInterval(timer);
-  }, [hasSession, refresh]);
+    refreshHistory();
+    const historyTimer = setInterval(() => {
+      if (document.visibilityState === 'visible') refreshHistory();
+    }, 15000);
+    return () => {
+      clearInterval(timer);
+      clearInterval(historyTimer);
+    };
+  }, [hasSession, refresh, refreshHistory]);
 
   /** Unlock trading: one signature re-derives the Stark key. First time also creates the account and API key. */
   const connect = useCallback(async (): Promise<Unlocked> => {
@@ -266,6 +393,8 @@ export function useExtended(walletAddress: string) {
         );
         await extendedRequest('/api/v1/user/order', { method: 'POST', apiKey: session.apiKey, body });
         setTimeout(refresh, 1500);
+        setTimeout(() => void refreshHistory(), 2000);
+        setTimeout(() => void refreshHistory(), 7000);
         return { success: true, message: `${args.side === 'BUY' ? 'Buy' : 'Sell'} order sent for ${body.qty} ${marketName}` };
       } catch (e) {
         return { success: false, message: messageOf(e) };
@@ -273,7 +402,7 @@ export function useExtended(walletAddress: string) {
         setBusy(false);
       }
     },
-    [connect, refresh],
+    [connect, refresh, refreshHistory],
   );
 
   const placeOrder = useCallback(
@@ -390,7 +519,7 @@ export function useExtended(walletAddress: string) {
   );
 
   return {
-    status, hasSession, busy, balance, positions, openOrders,
+    status, hasSession, busy, balance, positions, openOrders, fills, closedPositions, historyLoaded, refreshHistory,
     connect, refresh, placeOrder, closePosition, cancelOrder, quoteDeposit, deposit, quoteWithdraw, withdraw,
   };
 }

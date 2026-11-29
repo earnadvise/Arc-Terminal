@@ -28,6 +28,15 @@ export default function PerpetualsView() {
 
   // Trading runs on Extended: balance, positions and orders come from the user's own Extended account.
   const ext = useExtended(walletAddress);
+  const [historyView, setHistoryView] = useState<'closed' | 'fills'>('closed');
+  const historyStats = {
+    pnl: ext.closedPositions.reduce((sum, p) => sum + p.realisedPnl, 0),
+    wins: ext.closedPositions.filter((p) => p.realisedPnl > 0).length,
+    closedCount: ext.closedPositions.length,
+    fees: ext.fills.reduce((sum, f) => sum + f.fee, 0),
+  };
+  const formatHistoryTime = (ms: number) =>
+    ms ? new Date(ms).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-';
   const positions = ext.positions;
   const openOrders = ext.openOrders;
   const hlBalance = ext.balance.available;
@@ -831,31 +840,96 @@ export default function PerpetualsView() {
                 </table>
               )}
               {activeBottomTab === 'TradeHistory' && (
-                <table className="w-full text-left text-xs whitespace-nowrap">
-                  <thead className="sticky top-0 bg-white dark:bg-[#121216] z-10">
-                    <tr className="text-slate-500 dark:text-[#8a8a9e] font-bold uppercase text-[10px]">
-                      <th className="py-2 pl-4 font-medium">Time</th>
-                      <th className="font-medium">Market</th>
-                      <th className="font-medium">Action</th>
-                      <th className="font-medium">Price</th>
-                      <th className="font-medium text-right pr-4">PnL</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200 dark:divide-[#1f1f2e]">
-                    {history.map((item: any) => (
-                      <tr key={item.id} className="hover:bg-slate-200 dark:hover:bg-[#1f1f2e]/50 transition-colors">
-                        <td className="py-2 pl-4 text-slate-500 dark:text-[#8a8a9e]">{item.time}</td>
-                        <td className="font-bold text-slate-900 dark:text-white">{item.pair || item.symbol}</td>
-                        <td className={`font-bold ${String(item.side || item.action).includes('Buy') || String(item.side || item.action).includes('Long') ? 'text-[#10b981]' : String(item.side || item.action).includes('Sell') || String(item.side || item.action).includes('Short') ? 'text-[#ef4444]' : 'text-slate-500 dark:text-[#8a8a9e]'}`}>{item.side || item.action}</td>
-                        <td className="number-mono text-slate-700 dark:text-slate-300">{item.price ? `${item.price.toString().startsWith('$') ? item.price : '$' + Number(item.price).toLocaleString()}` : '-'}</td>
-                        <td className={`text-right pr-4 font-bold number-mono ${item.realizedPnl && Number(item.realizedPnl) > 0 ? 'text-[#10b981]' : item.realizedPnl && Number(item.realizedPnl) < 0 ? 'text-[#ef4444]' : 'text-slate-500 dark:text-[#8a8a9e]'}`}>
-                          {item.realizedPnl ? `${Number(item.realizedPnl) > 0 ? '+' : ''}$${Number(item.realizedPnl).toFixed(2)}` : '-'}
-                        </td>
-                      </tr>
-                    ))}
-                    {history.length === 0 && <tr><td colSpan={5} className="text-center text-slate-500 dark:text-[#8a8a9e] py-8 text-xs">No trade history</td></tr>}
-                  </tbody>
-                </table>
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b border-slate-200 dark:border-[#1f1f2e]">
+                    <div className="flex items-center gap-1">
+                      {([
+                        { id: 'closed', label: 'Closed positions' },
+                        { id: 'fills', label: 'Fills' },
+                      ] as const).map((v) => (
+                        <button
+                          key={v.id}
+                          onClick={() => setHistoryView(v.id)}
+                          className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-colors ${historyView === v.id ? 'bg-[#e5c07b] text-slate-900' : 'text-slate-500 dark:text-[#8a8a9e] hover:bg-slate-100 dark:hover:bg-[#1f1f2e]'}`}
+                        >
+                          {v.label}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex items-center gap-4 text-[10px] font-semibold text-slate-500 dark:text-[#8a8a9e]">
+                      <span>Realised PnL <span className={`number-mono font-bold ${historyStats.pnl > 0 ? 'text-[#10b981]' : historyStats.pnl < 0 ? 'text-[#ef4444]' : 'text-slate-900 dark:text-white'}`}>{historyStats.pnl > 0 ? '+' : historyStats.pnl < 0 ? '-' : ''}${Math.abs(historyStats.pnl).toFixed(2)}</span></span>
+                      <span>Win rate <span className="number-mono font-bold text-slate-900 dark:text-white">{historyStats.closedCount ? `${Math.round((historyStats.wins / historyStats.closedCount) * 100)}%` : '-'}</span></span>
+                      <span>Fees <span className="number-mono font-bold text-slate-900 dark:text-white">${historyStats.fees.toFixed(2)}</span></span>
+                    </div>
+                  </div>
+                  {!walletConnected || !ext.hasSession ? (
+                    <div className="text-center text-slate-500 dark:text-[#8a8a9e] py-8 text-xs">Click Unlock next to Avbl to load your trade history.</div>
+                  ) : !ext.historyLoaded ? (
+                    <div className="text-center text-slate-500 dark:text-[#8a8a9e] py-8 text-xs">Loading trade history...</div>
+                  ) : historyView === 'closed' ? (
+                    <table className="w-full text-left text-xs whitespace-nowrap">
+                      <thead className="sticky top-0 bg-white dark:bg-[#121216] z-10">
+                        <tr className="text-slate-500 dark:text-[#8a8a9e] font-bold uppercase text-[10px]">
+                          <th className="py-2 pl-4 font-medium">Closed</th>
+                          <th className="font-medium">Market</th>
+                          <th className="font-medium">Side</th>
+                          <th className="font-medium">Size</th>
+                          <th className="font-medium">Entry / Exit</th>
+                          <th className="font-medium text-right pr-4">PnL</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200 dark:divide-[#1f1f2e]">
+                        {ext.closedPositions.map((p) => (
+                          <tr key={p.key} className="hover:bg-slate-200 dark:hover:bg-[#1f1f2e]/50 transition-colors">
+                            <td className="py-2 pl-4 text-slate-500 dark:text-[#8a8a9e]">{formatHistoryTime(p.closedTime)}</td>
+                            <td className="font-bold text-slate-900 dark:text-white">{p.market.split('-')[0]}-PERP</td>
+                            <td className={`font-bold ${p.side === 'LONG' ? 'text-[#10b981]' : 'text-[#ef4444]'}`}>
+                              {p.side === 'LONG' ? 'Long' : 'Short'}{p.leverage > 0 ? ` ${p.leverage}x` : ''}
+                              {p.exitType !== 'TRADE' && <span className="ml-1 px-1 rounded bg-[#ef4444]/15 text-[#ef4444] text-[9px]">{p.exitType === 'LIQUIDATION' ? 'LIQ' : 'ADL'}</span>}
+                            </td>
+                            <td className="number-mono text-slate-700 dark:text-slate-300">{p.size}</td>
+                            <td className="number-mono text-slate-700 dark:text-slate-300">${p.openPrice.toLocaleString()} <span className="text-slate-400">→</span> ${p.exitPrice.toLocaleString()}</td>
+                            <td className={`text-right pr-4 font-bold number-mono ${p.realisedPnl > 0 ? 'text-[#10b981]' : p.realisedPnl < 0 ? 'text-[#ef4444]' : 'text-slate-500 dark:text-[#8a8a9e]'}`}>
+                              {p.realisedPnl > 0 ? '+' : p.realisedPnl < 0 ? '-' : ''}${Math.abs(p.realisedPnl).toFixed(2)}
+                            </td>
+                          </tr>
+                        ))}
+                        {ext.closedPositions.length === 0 && <tr><td colSpan={6} className="text-center text-slate-500 dark:text-[#8a8a9e] py-8 text-xs">No closed positions yet. Close a position and it appears here with its PnL.</td></tr>}
+                      </tbody>
+                    </table>
+                  ) : (
+                    <table className="w-full text-left text-xs whitespace-nowrap">
+                      <thead className="sticky top-0 bg-white dark:bg-[#121216] z-10">
+                        <tr className="text-slate-500 dark:text-[#8a8a9e] font-bold uppercase text-[10px]">
+                          <th className="py-2 pl-4 font-medium">Time</th>
+                          <th className="font-medium">Market</th>
+                          <th className="font-medium">Side</th>
+                          <th className="font-medium">Size</th>
+                          <th className="font-medium">Price</th>
+                          <th className="font-medium">Value</th>
+                          <th className="font-medium text-right pr-4">Fee</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200 dark:divide-[#1f1f2e]">
+                        {ext.fills.map((f) => (
+                          <tr key={f.key} className="hover:bg-slate-200 dark:hover:bg-[#1f1f2e]/50 transition-colors">
+                            <td className="py-2 pl-4 text-slate-500 dark:text-[#8a8a9e]">{formatHistoryTime(f.time)}</td>
+                            <td className="font-bold text-slate-900 dark:text-white">{f.market.split('-')[0]}-PERP</td>
+                            <td className={`font-bold ${f.side === 'BUY' ? 'text-[#10b981]' : 'text-[#ef4444]'}`}>
+                              {f.side === 'BUY' ? 'Buy' : 'Sell'}
+                              <span className="ml-1 text-[9px] font-semibold text-slate-400">{f.tradeType !== 'TRADE' ? (f.tradeType === 'LIQUIDATION' ? 'LIQ' : 'ADL') : f.isTaker ? 'Taker' : 'Maker'}</span>
+                            </td>
+                            <td className="number-mono text-slate-700 dark:text-slate-300">{f.qty}</td>
+                            <td className="number-mono text-slate-700 dark:text-slate-300">${f.price.toLocaleString()}</td>
+                            <td className="number-mono text-slate-700 dark:text-slate-300">${f.value.toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
+                            <td className="text-right pr-4 number-mono text-slate-500 dark:text-[#8a8a9e]">${f.fee.toFixed(4)}</td>
+                          </tr>
+                        ))}
+                        {ext.fills.length === 0 && <tr><td colSpan={7} className="text-center text-slate-500 dark:text-[#8a8a9e] py-8 text-xs">No fills yet. Your executed trades appear here.</td></tr>}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
               )}
             </div>
           </div>
