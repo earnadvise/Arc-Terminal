@@ -13,7 +13,7 @@ import {
   matchAccount,
   onboardAccount,
 } from './onboarding';
-import { buildSignedOrder, type ExtendedMarket } from './orders';
+import { buildSignedOrder, buildSignedPositionExits, type ExtendedMarket } from './orders';
 import { executeArcDeposit, executeArcWithdraw, quoteArcDeposit, quoteArcWithdraw, type DepositQuote } from './funding';
 
 export interface ExtendedBalance {
@@ -531,6 +531,57 @@ export function useExtended(walletAddress: string) {
     [positions, submitOrder],
   );
 
+  /** Take profit / stop loss for a position that is already open. Closes the whole position when it triggers. */
+  const setPositionExits = useCallback(
+    async (positionId: string, exits: { takeProfit?: number; stopLoss?: number }): Promise<ExtendedResult> => {
+      const pos = positions.find((p) => p.id === positionId);
+      if (!pos) return { success: false, message: 'Position not found. It may already be closed.' };
+      setBusy(true);
+      try {
+        const session = await connect();
+        const marketName = toMarketName(pos.symbol);
+        const [market] = await extendedRequest<ExtendedMarket[]>('/api/v1/info/markets', { query: { market: marketName } });
+        const fees = await extendedRequest<RawFee[]>('/api/v1/user/fees', {
+          apiKey: session.apiKey,
+          query: { market: marketName, builderId: EXTENDED_BUILDER_ID },
+        }).catch(() => [] as RawFee[]);
+        const fetchedRate = num(fees[0]?.takerFeeRate);
+        const takerFeeRate = fetchedRate > num(EXTENDED_MAX_FEE_RATE) ? String(fetchedRate) : EXTENDED_MAX_FEE_RATE;
+        const cap = num(fees[0]?.builderFeeRate);
+        const builderFee = String(cap > 0 ? Math.min(EXTENDED_BUILDER_FEE, cap) : EXTENDED_BUILDER_FEE);
+
+        const body = buildSignedPositionExits(
+          { vault: session.vault, publicKey: session.publicKey, privateKey: session.privateKey },
+          {
+            market,
+            positionSide: pos.side,
+            takeProfit: exits.takeProfit ? { triggerPrice: String(exits.takeProfit) } : undefined,
+            stopLoss: exits.stopLoss ? { triggerPrice: String(exits.stopLoss) } : undefined,
+            takerFeeRate,
+            builderId: EXTENDED_BUILDER_ID,
+            builderFee,
+            referencePrice: pos.markPrice || pos.entryPrice,
+          },
+        );
+        try {
+          await extendedRequest('/api/v1/user/order', { method: 'POST', apiKey: session.apiKey, body });
+        } catch (e) {
+          if (/POSITION_TPSL_CONFLICT|already exists/i.test(messageOf(e))) {
+            throw new Error('This position already has a take profit / stop loss. Cancel it in Open Orders first, then set a new one.');
+          }
+          throw e;
+        }
+        setTimeout(refresh, 1500);
+        return { success: true, message: `Take profit / stop loss set for your ${pos.symbol} position.` };
+      } catch (e) {
+        return { success: false, message: messageOf(e) };
+      } finally {
+        setBusy(false);
+      }
+    },
+    [positions, connect, refresh],
+  );
+
   const cancelOrder = useCallback(
     async (id: string): Promise<ExtendedResult> => {
       const apiKey = stored.current?.apiKey;
@@ -625,6 +676,6 @@ export function useExtended(walletAddress: string) {
 
   return {
     status, hasSession, busy, progress, maxLeverage, previewQuote, balance, positions, openOrders, fills, closedPositions, historyLoaded, refreshHistory,
-    connect, refresh, placeOrder, closePosition, cancelOrder, quoteDeposit, deposit, quoteWithdraw, withdraw,
+    connect, refresh, placeOrder, closePosition, setPositionExits, cancelOrder, quoteDeposit, deposit, quoteWithdraw, withdraw,
   };
 }

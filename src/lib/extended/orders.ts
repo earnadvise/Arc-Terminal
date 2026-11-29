@@ -13,7 +13,7 @@ export interface ExtendedMarket {
   name: string;
   active: boolean;
   marketStats: { bidPrice: string; askPrice: string; markPrice: string };
-  tradingConfig: { minOrderSize: string; minOrderSizeChange: string; minPriceChange: string; maxLeverage: string };
+  tradingConfig: { minOrderSize: string; minOrderSizeChange: string; minPriceChange: string; maxLeverage: string; maxPositionValue: string };
   l2Config: { collateralId: string; collateralResolution: number; syntheticId: string; syntheticResolution: number };
 }
 
@@ -211,6 +211,87 @@ export function buildSignedOrder(account: SigningAccount, req: OrderRequest, now
     ...(hasExits ? { tpSlType: 'ORDER' } : {}),
     ...(req.takeProfit ? { takeProfit: leg('TP', req.takeProfit.triggerPrice) } : {}),
     ...(req.stopLoss ? { stopLoss: leg('SL', req.stopLoss.triggerPrice) } : {}),
+    builderFee: req.builderFee,
+    builderId: req.builderId,
+  };
+}
+
+export interface PositionExitsRequest {
+  market: ExtendedMarket;
+  /** Side of the position being protected. */
+  positionSide: 'LONG' | 'SHORT';
+  takeProfit?: { triggerPrice: string };
+  stopLoss?: { triggerPrice: string };
+  takerFeeRate: string;
+  builderId: number;
+  builderFee: string;
+  /** Used only to check that the exits sit on the correct side of the price. */
+  referencePrice: Decimal.Value;
+}
+
+/**
+ * Build the body for take profit / stop loss on a position that is already open ("entire position" TPSL).
+ * The order itself carries no amounts. Each leg is signed for the largest size a position can be,
+ * so it closes the whole position whenever it triggers. Mirrors Extended's Python SDK 2.7.
+ */
+export function buildSignedPositionExits(account: SigningAccount, req: PositionExitsRequest, now = Date.now()) {
+  const { market } = req;
+  if (!req.takeProfit && !req.stopLoss) throw new Error('Enter a take profit or a stop loss price.');
+
+  const entryIsBuy = req.positionSide === 'LONG';
+  const exitSide: 'BUY' | 'SELL' = entryIsBuy ? 'SELL' : 'BUY';
+  const exitError = validateExits(entryIsBuy ? 'BUY' : 'SELL', req.referencePrice, req.takeProfit?.triggerPrice, req.stopLoss?.triggerPrice);
+  if (exitError) throw new Error(exitError);
+
+  const totalFeeRate = new Decimal(req.takerFeeRate).plus(req.builderFee);
+  const expiryMs = now + TPSL_ORDER_TTL_MS;
+  const settlementExpiry = Math.ceil((expiryMs + SETTLEMENT_BUFFER_MS) / 1000);
+  const nonce = Math.floor(Math.random() * 2 ** 32);
+  const common = { account, market, totalFeeRate, nonce, settlementExpiry };
+  const tick = market.tradingConfig.minPriceChange;
+  const quantityPrecision = new Decimal(market.tradingConfig.minOrderSizeChange).log(10).ceil().abs().toNumber();
+
+  const leg = (kind: 'TP' | 'SL', triggerPrice: string) => {
+    const trigger = new Decimal(triggerPrice);
+    const slip = kind === 'SL' ? (entryIsBuy ? 1 - STOP_LOSS_SLIPPAGE : 1 + STOP_LOSS_SLIPPAGE) : 1;
+    const legPrice = stepRound(trigger.mul(slip), tick, exitSide === 'BUY' ? Decimal.ROUND_DOWN : Decimal.ROUND_UP);
+    // Sized to the largest possible position, so the exit never falls short of the real position at trigger time.
+    const wholePosition = new Decimal(market.tradingConfig.maxPositionValue)
+      .mul(50)
+      .div(legPrice)
+      .toDecimalPlaces(quantityPrecision, Decimal.ROUND_FLOOR);
+    const signed = signSettlement({ ...common, side: exitSide, qty: wholePosition, price: legPrice });
+    return {
+      triggerPrice: stepRound(trigger, tick, Decimal.ROUND_HALF_UP).toString(),
+      triggerPriceType: 'LAST',
+      price: legPrice.toString(),
+      priceType: 'LIMIT',
+      settlement: signed.settlement,
+      debuggingAmounts: signed.debuggingAmounts,
+    };
+  };
+
+  // The order itself has zero size and price. Its id is the hash of that empty settlement.
+  const empty = signSettlement({ ...common, side: exitSide, qty: new Decimal(0), price: new Decimal(0), totalFeeRate: new Decimal(0) });
+
+  return {
+    id: empty.hash.toString(),
+    market: market.name,
+    type: 'TPSL',
+    side: exitSide,
+    qty: '0',
+    price: '0',
+    reduceOnly: true,
+    postOnly: false,
+    timeInForce: 'GTT',
+    expiryEpochMillis: expiryMs,
+    fee: req.takerFeeRate,
+    selfTradeProtectionLevel: 'ACCOUNT',
+    nonce: String(nonce),
+    tpSlType: 'POSITION',
+    ...(req.takeProfit ? { takeProfit: leg('TP', req.takeProfit.triggerPrice) } : {}),
+    ...(req.stopLoss ? { stopLoss: leg('SL', req.stopLoss.triggerPrice) } : {}),
+    debuggingAmounts: empty.debuggingAmounts,
     builderFee: req.builderFee,
     builderId: req.builderId,
   };

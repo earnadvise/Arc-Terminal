@@ -759,15 +759,24 @@ export default function PerpetualsView() {
             </div>
             <div className="p-4 bg-slate-50 dark:bg-[#0c0c10] border-t border-slate-100 dark:border-[#1e1e24] flex gap-3">
               <button onClick={() => setTpSlPosition(null)} className="flex-1 py-2.5 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 bg-white dark:bg-[#121216] border border-slate-200 dark:border-[#1e1e24] hover:bg-slate-50 dark:hover:bg-slate-200 dark:hover:bg-slate-200 dark:bg-[#1f1f2e] transition-colors">Cancel</button>
-              <button onClick={async () => {
-                if (tpPrice || slPrice) {
-                  const tp = tpPrice ? parseFloat(tpPrice) : 0;
-                  const sl = slPrice ? parseFloat(slPrice) : 0;
-                  addNotification('info', 'TP/SL', 'Set take profit and stop loss when you open a position: tick Take profit / Stop loss in the order panel.');
+              <button disabled={ext.busy} onClick={async () => {
+                const tp = tpPrice ? parseFloat(tpPrice) : undefined;
+                const sl = slPrice ? parseFloat(slPrice) : undefined;
+                if ((tp === undefined || isNaN(tp)) && (sl === undefined || isNaN(sl))) {
+                  addNotification('error', 'TP/SL', 'Enter a take profit or a stop loss price.');
+                  return;
                 }
-                setTpPrice('');
-                setSlPrice('');
-                setTpSlPosition(null);
+                addNotification('info', 'Confirm in wallet', 'Sign the request in your wallet to continue.');
+                const res = await ext.setPositionExits(tpSlPosition.id, {
+                  takeProfit: tp !== undefined && !isNaN(tp) ? tp : undefined,
+                  stopLoss: sl !== undefined && !isNaN(sl) ? sl : undefined,
+                });
+                addNotification(res.success ? 'success' : 'error', res.success ? 'TP/SL set' : 'TP/SL failed', res.message);
+                if (res.success) {
+                  setTpPrice('');
+                  setSlPrice('');
+                  setTpSlPosition(null);
+                }
               }} className="flex-1 py-2.5 rounded-xl text-sm font-bold text-slate-900 dark:text-white bg-[#e5c07b] hover:bg-[#d4ae6a] transition-colors shadow-lg shadow-[#e5c07b]/30">Confirm</button>
             </div>
           </div>
@@ -909,7 +918,7 @@ export default function PerpetualsView() {
                             {isGain ? '+' : ''}${pos.unrealizedPnl.toFixed(2)}
                           </td>
                           <td className="text-right pr-4 flex items-center justify-end gap-1 pt-2">
-                            <button onClick={() => addNotification('info', 'TP/SL', 'Set take profit and stop loss when you open a position: tick Take profit / Stop loss in the order panel.')} className="px-2 py-1 text-[10px] font-bold text-slate-500 dark:text-[#8a8a9e] hover:text-slate-900 dark:text-white hover:bg-slate-200 dark:hover:bg-slate-200 dark:bg-[#1f1f2e] border border-slate-200 dark:border-[#1e1e24] rounded transition-all" title="Set TP/SL">TP/SL</button>
+                            <button onClick={() => { setTpPrice(''); setSlPrice(''); setTpSlPosition(pos); }} className="px-2 py-1 text-[10px] font-bold text-slate-500 dark:text-[#8a8a9e] hover:text-slate-900 dark:text-white hover:bg-slate-200 dark:hover:bg-slate-200 dark:bg-[#1f1f2e] border border-slate-200 dark:border-[#1e1e24] rounded transition-all" title="Set TP/SL">TP/SL</button>
                             <button onClick={() => setSharePosition(pos)} className="p-1 text-[#e5c07b] hover:bg-[#e5c07b]/10 border border-[#e5c07b]/30 rounded transition-all" title="Share PnL">
                               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
                             </button>
@@ -964,7 +973,7 @@ export default function PerpetualsView() {
                             <span>${order.price.toLocaleString()}</span>
                           )}
                         </td>
-                        <td className="number-mono text-slate-900 dark:text-white">{order.amount}</td>
+                        <td className="number-mono text-slate-900 dark:text-white">{order.type === 'TPSL' && !order.amount ? 'Position' : order.amount}</td>
                         <td className="text-right pr-4 py-1.5 flex items-center justify-end">
                           <button onClick={() => ext.cancelOrder(order.id).then((res) => { if (!res.success) addNotification('error', 'Cancel Failed', res.message); })} className="px-2 py-1 text-[10px] font-bold text-[#ef4444] border border-[#ef4444]/30 bg-[#ef4444]/10 rounded hover:bg-[#ef4444]/20 transition-all">Cancel</button>
                         </td>
