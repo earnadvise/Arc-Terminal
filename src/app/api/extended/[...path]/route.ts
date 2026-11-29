@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isRestrictedRegion, REGION_BLOCKED_MESSAGE } from '../../../../lib/extended/restricted';
 
 // Same-origin proxy for Extended's API. Browsers cannot call it directly (no CORS).
 // It holds no secrets: the user's own API key and wallet signatures arrive in request
@@ -26,6 +27,12 @@ function isAllowed(path: string): boolean {
 }
 
 async function handle(req: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
+  // Extended forbids access from certain regions. Because this server sits between the visitor and
+  // Extended, we enforce the restriction here, using the visitor's location as reported by Vercel.
+  if (isRestrictedRegion(req.headers.get('x-vercel-ip-country'), req.headers.get('x-vercel-ip-country-region'))) {
+    return NextResponse.json({ status: 'ERROR', error: { message: REGION_BLOCKED_MESSAGE } }, { status: 451 });
+  }
+
   const { path } = await ctx.params;
   const target = path.join('/');
   if (!isAllowed(target)) {

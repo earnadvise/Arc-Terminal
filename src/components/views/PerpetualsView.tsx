@@ -28,6 +28,13 @@ export default function PerpetualsView() {
 
   // Trading runs on Extended: balance, positions and orders come from the user's own Extended account.
   const ext = useExtended(walletAddress);
+  const [regionBlocked, setRegionBlocked] = useState(false);
+  React.useEffect(() => {
+    fetch('/api/geo')
+      .then((r) => r.json())
+      .then((d: { blocked?: boolean }) => setRegionBlocked(Boolean(d.blocked)))
+      .catch(() => undefined);
+  }, []);
   const [historyView, setHistoryView] = useState<'closed' | 'fills'>('closed');
   const historyStats = {
     pnl: ext.closedPositions.reduce((sum, p) => sum + p.realisedPnl, 0),
@@ -361,6 +368,12 @@ export default function PerpetualsView() {
               </div>
             </div>
           </div>
+
+          {regionBlocked && (
+            <div className="mb-3 rounded-lg border border-[#ef4444]/30 bg-[#ef4444]/10 px-3 py-2 text-[11px] font-semibold text-[#ef4444]">
+              Trading through Extended is not available in your region.
+            </div>
+          )}
 
           {/* Avbl Balance & 1CT */}
           <div className="flex justify-between items-center text-xs font-semibold mb-3 px-1">
