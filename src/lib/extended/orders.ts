@@ -4,6 +4,8 @@ import {
   MARKET_ORDER_BUFFER,
   ORDER_TTL_MS,
   SETTLEMENT_BUFFER_MS,
+  STOP_LOSS_SLIPPAGE,
+  TPSL_ORDER_TTL_MS,
 } from './config';
 import { orderMessageHash, signHash } from './stark';
 
@@ -32,6 +34,9 @@ export interface OrderRequest {
   takerFeeRate: string;
   builderId: number;
   builderFee: string;
+  /** Optional exit orders attached to this order. They close the position this order opens. */
+  takeProfit?: { triggerPrice: string };
+  stopLoss?: { triggerPrice: string };
 }
 
 const scale = (value: Decimal, resolution: number, mode: Decimal.Rounding): Decimal =>
@@ -54,6 +59,83 @@ export function marketOrderPrice(market: ExtendedMarket, side: 'BUY' | 'SELL'): 
   return stepRound(base.mul(1 - MARKET_ORDER_BUFFER), tick, Decimal.ROUND_DOWN);
 }
 
+interface SettlementInput {
+  account: SigningAccount;
+  market: ExtendedMarket;
+  side: 'BUY' | 'SELL';
+  qty: Decimal;
+  price: Decimal;
+  totalFeeRate: Decimal;
+  nonce: number;
+  settlementExpiry: number;
+}
+
+/** Compute the Stark amounts for one order and sign them. Used for the main order and each TP/SL leg. */
+function signSettlement(input: SettlementInput) {
+  const { account, market, side, qty, price, totalFeeRate, nonce, settlementExpiry } = input;
+  const isBuy = side === 'BUY';
+  const rounding = isBuy ? Decimal.ROUND_UP : Decimal.ROUND_DOWN;
+  const { syntheticResolution, collateralResolution, syntheticId, collateralId } = market.l2Config;
+
+  let starkSynthetic = scale(qty, syntheticResolution, rounding);
+  let starkCollateral = scale(qty.mul(price), collateralResolution, rounding);
+  const starkFee = scale(qty.mul(price).mul(totalFeeRate), collateralResolution, Decimal.ROUND_UP);
+  if (isBuy) starkCollateral = starkCollateral.neg();
+  else starkSynthetic = starkSynthetic.neg();
+
+  const hash = orderMessageHash({
+    positionId: account.vault,
+    baseAssetId: syntheticId,
+    baseAmount: starkSynthetic.toFixed(0),
+    quoteAssetId: collateralId,
+    quoteAmount: starkCollateral.toFixed(0),
+    feeAssetId: collateralId,
+    feeAmount: starkFee.toFixed(0),
+    expiration: settlementExpiry,
+    salt: nonce,
+    userPublicKey: account.publicKey,
+    domain: EXTENDED_STARKNET_DOMAIN,
+  });
+  return {
+    hash,
+    settlement: {
+      signature: signHash(account.privateKey, hash),
+      starkKey: account.publicKey,
+      collateralPosition: String(account.vault),
+    },
+    debuggingAmounts: {
+      collateralAmount: starkCollateral.toFixed(0),
+      feeAmount: starkFee.toFixed(0),
+      syntheticAmount: starkSynthetic.toFixed(0),
+    },
+  };
+}
+
+/**
+ * Check that take profit and stop loss sit on the right side of the entry price.
+ * A long profits above entry and stops out below it; a short is the reverse.
+ */
+export function validateExits(
+  side: 'BUY' | 'SELL',
+  entryPrice: Decimal.Value,
+  takeProfit?: string,
+  stopLoss?: string,
+): string | null {
+  const entry = new Decimal(entryPrice);
+  const isLong = side === 'BUY';
+  if (takeProfit) {
+    const tp = new Decimal(takeProfit);
+    if (!tp.gt(0)) return 'Take profit must be a positive price.';
+    if (isLong ? tp.lte(entry) : tp.gte(entry)) return `Take profit must be ${isLong ? 'above' : 'below'} the entry price.`;
+  }
+  if (stopLoss) {
+    const sl = new Decimal(stopLoss);
+    if (!sl.gt(0)) return 'Stop loss must be a positive price.';
+    if (isLong ? sl.gte(entry) : sl.lte(entry)) return `Stop loss must be ${isLong ? 'below' : 'above'} the entry price.`;
+  }
+  return null;
+}
+
 /** Build and Stark-sign the body for POST /api/v1/user/order. */
 export function buildSignedOrder(account: SigningAccount, req: OrderRequest, now = Date.now()) {
   const { market, side } = req;
@@ -74,39 +156,44 @@ export function buildSignedOrder(account: SigningAccount, req: OrderRequest, now
         );
   if (!price.gt(0)) throw new Error('Invalid order price');
 
-  const rounding = isBuy ? Decimal.ROUND_UP : Decimal.ROUND_DOWN;
-  const { syntheticResolution, collateralResolution, syntheticId, collateralId } = market.l2Config;
+  const hasExits = Boolean(req.takeProfit || req.stopLoss);
+  // Compare exits with where the trade will actually open: the limit price, or the current best price for a market order.
+  const entryRef =
+    req.type === 'MARKET'
+      ? new Decimal((isBuy ? market.marketStats.askPrice : market.marketStats.bidPrice) || market.marketStats.markPrice)
+      : price;
+  const exitError = validateExits(side, entryRef, req.takeProfit?.triggerPrice, req.stopLoss?.triggerPrice);
+  if (exitError) throw new Error(exitError);
 
-  let starkSynthetic = scale(qty, syntheticResolution, rounding);
-  let starkCollateral = scale(qty.mul(price), collateralResolution, rounding);
-  const collateralHuman = qty.mul(price);
   const totalFeeRate = new Decimal(req.takerFeeRate).plus(req.builderFee);
-  const starkFee = scale(collateralHuman.mul(totalFeeRate), collateralResolution, Decimal.ROUND_UP);
-
-  if (isBuy) starkCollateral = starkCollateral.neg();
-  else starkSynthetic = starkSynthetic.neg();
-
-  const expiryMs = now + ORDER_TTL_MS;
+  const expiryMs = now + (hasExits ? TPSL_ORDER_TTL_MS : ORDER_TTL_MS);
   const settlementExpiry = Math.ceil((expiryMs + SETTLEMENT_BUFFER_MS) / 1000);
   const nonce = Math.floor(Math.random() * 2 ** 32);
+  const common = { account, market, qty, totalFeeRate, nonce, settlementExpiry };
 
-  const hash = orderMessageHash({
-    positionId: account.vault,
-    baseAssetId: syntheticId,
-    baseAmount: starkSynthetic.toFixed(0),
-    quoteAssetId: collateralId,
-    quoteAmount: starkCollateral.toFixed(0),
-    feeAssetId: collateralId,
-    feeAmount: starkFee.toFixed(0),
-    expiration: settlementExpiry,
-    salt: nonce,
-    userPublicKey: account.publicKey,
-    domain: EXTENDED_STARKNET_DOMAIN,
-  });
-  const signature = signHash(account.privateKey, hash);
+  const main = signSettlement({ ...common, side, price });
+
+  // Exit legs are orders in the opposite direction, each signed on its own. Take profit rests at its
+  // trigger price; stop loss gets a limit price a little past the trigger so it fills when price moves fast.
+  const exitSide = isBuy ? 'SELL' : 'BUY';
+  const tick = market.tradingConfig.minPriceChange;
+  const leg = (kind: 'TP' | 'SL', triggerPrice: string) => {
+    const trigger = new Decimal(triggerPrice);
+    const slip = kind === 'SL' ? (isBuy ? 1 - STOP_LOSS_SLIPPAGE : 1 + STOP_LOSS_SLIPPAGE) : 1;
+    const legPrice = stepRound(trigger.mul(slip), tick, exitSide === 'BUY' ? Decimal.ROUND_DOWN : Decimal.ROUND_UP);
+    const signed = signSettlement({ ...common, side: exitSide, price: legPrice });
+    return {
+      triggerPrice: stepRound(trigger, tick, Decimal.ROUND_HALF_UP).toString(),
+      triggerPriceType: 'LAST',
+      price: legPrice.toString(),
+      priceType: 'LIMIT',
+      settlement: signed.settlement,
+      debuggingAmounts: signed.debuggingAmounts,
+    };
+  };
 
   return {
-    id: hash.toString(),
+    id: main.hash.toString(),
     market: market.name,
     type: req.type,
     side,
@@ -118,17 +205,12 @@ export function buildSignedOrder(account: SigningAccount, req: OrderRequest, now
     fee: req.takerFeeRate,
     selfTradeProtectionLevel: 'ACCOUNT',
     nonce: String(nonce),
-    settlement: {
-      signature,
-      starkKey: account.publicKey,
-      collateralPosition: String(account.vault),
-    },
-    debuggingAmounts: {
-      collateralAmount: starkCollateral.toFixed(0),
-      feeAmount: starkFee.toFixed(0),
-      syntheticAmount: starkSynthetic.toFixed(0),
-    },
+    settlement: main.settlement,
+    debuggingAmounts: main.debuggingAmounts,
     reduceOnly: req.reduceOnly ?? false,
+    ...(hasExits ? { tpSlType: 'ORDER' } : {}),
+    ...(req.takeProfit ? { takeProfit: leg('TP', req.takeProfit.triggerPrice) } : {}),
+    ...(req.stopLoss ? { stopLoss: leg('SL', req.stopLoss.triggerPrice) } : {}),
     builderFee: req.builderFee,
     builderId: req.builderId,
   };

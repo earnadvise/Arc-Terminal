@@ -29,6 +29,9 @@ export default function PerpetualsView() {
 
   // Trading runs on Extended: balance, positions and orders come from the user's own Extended account.
   const ext = useExtended(walletAddress);
+  const [exitsOpen, setExitsOpen] = useState(false);
+  const [entryTp, setEntryTp] = useState('');
+  const [entrySl, setEntrySl] = useState('');
   const [regionBlocked, setRegionBlocked] = useState(false);
   React.useEffect(() => {
     fetch('/api/geo')
@@ -106,6 +109,19 @@ export default function PerpetualsView() {
       return;
     }
     if (parsedSize <= 0) { addNotification('error', 'Order', 'Enter a size.'); return; }
+    const tp = exitsOpen && entryTp ? parseFloat(entryTp) : undefined;
+    const sl = exitsOpen && entrySl ? parseFloat(entrySl) : undefined;
+    const entryRef = orderType === 'Limit' ? parsedPrice : activePair.lastPrice;
+    const long = side === 'LONG';
+    if ((tp !== undefined && (isNaN(tp) || tp <= 0)) || (sl !== undefined && (isNaN(sl) || sl <= 0))) {
+      addNotification('error', 'TP/SL', 'Enter valid take profit and stop loss prices.'); return;
+    }
+    if (tp !== undefined && (long ? tp <= entryRef : tp >= entryRef)) {
+      addNotification('error', 'TP/SL', `Take profit must be ${long ? 'above' : 'below'} the entry price.`); return;
+    }
+    if (sl !== undefined && (long ? sl >= entryRef : sl <= entryRef)) {
+      addNotification('error', 'TP/SL', `Stop loss must be ${long ? 'below' : 'above'} the entry price.`); return;
+    }
     addNotification('info', 'Confirm in wallet', 'Sign the request in your wallet to continue.');
     const res = await ext.placeOrder({
       symbol: activePair.symbol,
@@ -114,6 +130,8 @@ export default function PerpetualsView() {
       size: parsedSize,
       price: orderType === 'Limit' ? parsedPrice : undefined,
       leverage,
+      takeProfit: tp,
+      stopLoss: sl,
     });
     addNotification(res.success ? 'success' : 'error', res.success ? 'Order Placed' : 'Execution Failed', res.message);
   };
@@ -489,6 +507,49 @@ export default function PerpetualsView() {
 
           </div>
 
+          <div className="mb-3">
+            <button
+              type="button"
+              onClick={() => setExitsOpen(!exitsOpen)}
+              className="flex items-center gap-2 text-[11px] font-bold text-slate-500 dark:text-[#8a8a9e] hover:text-slate-900 dark:hover:text-white transition-colors"
+            >
+              <span className={`w-3.5 h-3.5 rounded border flex items-center justify-center text-[9px] ${exitsOpen ? 'bg-[#e5c07b] border-[#e5c07b] text-slate-900' : 'border-slate-400 dark:border-[#3a3a48]'}`}>{exitsOpen ? '✓' : ''}</span>
+              Take profit / Stop loss
+            </button>
+            {exitsOpen && (
+              <div className="mt-2 space-y-2">
+                {([
+                  { label: 'TP Price', value: entryTp, set: setEntryTp, tone: 'text-[#10b981]' },
+                  { label: 'SL Price', value: entrySl, set: setEntrySl, tone: 'text-[#ef4444]' },
+                ] as const).map((f) => {
+                  const ref = orderType === 'Limit' ? parsedPrice : activePair.lastPrice;
+                  const px = parseFloat(f.value);
+                  const pnl = !isNaN(px) && parsedSize > 0 ? (tradeSide === 'LONG' ? px - ref : ref - px) * parsedSize : null;
+                  return (
+                    <div key={f.label} className="relative">
+                      <label className={`absolute left-3 top-2 text-[10px] font-bold uppercase ${f.tone}`}>{f.label}</label>
+                      <input
+                        type="text"
+                        value={f.value}
+                        onChange={(e) => f.set(e.target.value)}
+                        placeholder="0.00"
+                        className="w-full pl-[66px] pr-24 py-2 bg-slate-100 dark:bg-[#18181c] border border-slate-200 dark:border-[#1e1e24] rounded focus:border-[#e5c07b] text-sm text-slate-900 dark:text-white number-mono outline-none"
+                      />
+                      {pnl !== null && (
+                        <span className={`absolute right-3 top-2.5 text-[10px] font-bold number-mono ${pnl >= 0 ? 'text-[#10b981]' : 'text-[#ef4444]'}`}>
+                          {pnl >= 0 ? '+' : '-'}${Math.abs(pnl).toFixed(2)}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+                <p className="text-[10px] text-slate-500 dark:text-[#8a8a9e]">
+                  These close the position this order opens. A stop loss fills as a limit order 1% past its trigger.
+                </p>
+              </div>
+            )}
+          </div>
+
           <div className="text-[10px] text-slate-500 dark:text-[#8a8a9e] font-bold space-y-2 mb-4 bg-slate-100 dark:bg-[#18181c] p-3 rounded border border-slate-200 dark:border-[#1e1e24]">
             <div className="flex justify-between">
               <span>Required Margin</span>
@@ -646,7 +707,7 @@ export default function PerpetualsView() {
                 if (tpPrice || slPrice) {
                   const tp = tpPrice ? parseFloat(tpPrice) : 0;
                   const sl = slPrice ? parseFloat(slPrice) : 0;
-                  addNotification('info', 'TP/SL', 'Take profit and stop loss for Extended positions are coming soon.');
+                  addNotification('info', 'TP/SL', 'Set take profit and stop loss when you open a position: tick Take profit / Stop loss in the order panel.');
                 }
                 setTpPrice('');
                 setSlPrice('');
@@ -792,7 +853,7 @@ export default function PerpetualsView() {
                             {isGain ? '+' : ''}${pos.unrealizedPnl.toFixed(2)}
                           </td>
                           <td className="text-right pr-4 flex items-center justify-end gap-1 pt-2">
-                            <button onClick={() => addNotification('info', 'TP/SL', 'Take profit and stop loss for Extended positions are coming soon.')} className="px-2 py-1 text-[10px] font-bold text-slate-500 dark:text-[#8a8a9e] hover:text-slate-900 dark:text-white hover:bg-slate-200 dark:hover:bg-slate-200 dark:bg-[#1f1f2e] border border-slate-200 dark:border-[#1e1e24] rounded transition-all" title="Set TP/SL">TP/SL</button>
+                            <button onClick={() => addNotification('info', 'TP/SL', 'Set take profit and stop loss when you open a position: tick Take profit / Stop loss in the order panel.')} className="px-2 py-1 text-[10px] font-bold text-slate-500 dark:text-[#8a8a9e] hover:text-slate-900 dark:text-white hover:bg-slate-200 dark:hover:bg-slate-200 dark:bg-[#1f1f2e] border border-slate-200 dark:border-[#1e1e24] rounded transition-all" title="Set TP/SL">TP/SL</button>
                             <button onClick={() => setSharePosition(pos)} className="p-1 text-[#e5c07b] hover:bg-[#e5c07b]/10 border border-[#e5c07b]/30 rounded transition-all" title="Share PnL">
                               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
                             </button>
@@ -833,7 +894,7 @@ export default function PerpetualsView() {
                         <td className="py-2 pl-4">
                           <div className="font-bold text-slate-900 dark:text-white">{order.symbol}</div>
                           <div className={`text-[9px] font-bold ${order.side === 'BUY' ? 'text-[#10b981]' : 'text-[#ef4444]'}`}>
-                            {order.side === 'BUY' ? 'LONG' : 'SHORT'}{order.leverage > 0 ? ` ${Number(order.leverage).toLocaleString(undefined, { maximumFractionDigits: 2 })}x` : ''}
+                            {order.type === 'TPSL' ? (order.side === 'SELL' ? 'EXIT LONG' : 'EXIT SHORT') : order.side === 'BUY' ? 'LONG' : 'SHORT'}{order.type !== 'TPSL' && order.leverage > 0 ? ` ${Number(order.leverage).toLocaleString(undefined, { maximumFractionDigits: 2 })}x` : ''}
                           </div>
                         </td>
                         <td className="text-slate-700 dark:text-slate-300">{order.type === 'TPSL' ? 'TP/SL' : order.type}</td>

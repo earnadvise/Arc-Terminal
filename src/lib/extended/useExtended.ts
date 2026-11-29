@@ -61,6 +61,8 @@ interface RawOrder {
   qty: string;
   filledQty?: string;
   trigger?: { triggerPrice?: string };
+  takeProfit?: { triggerPrice?: string };
+  stopLoss?: { triggerPrice?: string };
   createdTime?: number;
 }
 
@@ -79,7 +81,15 @@ const toOpenOrder = (o: RawOrder, leverageByMarket: Record<string, number>): Ope
   symbol: toAppSymbol(o.market),
   side: o.side,
   type: o.type === 'CONDITIONAL' ? 'STOP' : o.type === 'TPSL' ? 'TPSL' : 'LIMIT',
-  price: num(o.type === 'CONDITIONAL' ? o.trigger?.triggerPrice : o.price),
+  price: num(
+    o.type === 'CONDITIONAL'
+      ? o.trigger?.triggerPrice
+      : o.type === 'TPSL'
+        ? (o.takeProfit?.triggerPrice ?? o.stopLoss?.triggerPrice ?? o.price)
+        : o.price,
+  ),
+  tpPrice: o.type === 'TPSL' && num(o.takeProfit?.triggerPrice) > 0 ? num(o.takeProfit?.triggerPrice) : undefined,
+  slPrice: o.type === 'TPSL' && num(o.stopLoss?.triggerPrice) > 0 ? num(o.stopLoss?.triggerPrice) : undefined,
   amount: num(o.qty) - num(o.filledQty),
   leverage: leverageByMarket[o.market] ?? 0,
   marginMode: 'CROSS',
@@ -350,6 +360,8 @@ export function useExtended(walletAddress: string) {
       price?: number;
       leverage?: number;
       reduceOnly?: boolean;
+      takeProfit?: number;
+      stopLoss?: number;
     }): Promise<ExtendedResult> => {
       setBusy(true);
       try {
@@ -386,6 +398,8 @@ export function useExtended(walletAddress: string) {
             qty: String(args.size),
             price: args.price !== undefined ? String(args.price) : undefined,
             reduceOnly: args.reduceOnly,
+            takeProfit: args.takeProfit ? { triggerPrice: String(args.takeProfit) } : undefined,
+            stopLoss: args.stopLoss ? { triggerPrice: String(args.stopLoss) } : undefined,
             takerFeeRate,
             builderId: EXTENDED_BUILDER_ID,
             builderFee,
@@ -406,7 +420,7 @@ export function useExtended(walletAddress: string) {
   );
 
   const placeOrder = useCallback(
-    (args: { symbol: string; side: 'LONG' | 'SHORT'; type: 'MARKET' | 'LIMIT'; size: number; price?: number; leverage?: number }) =>
+    (args: { symbol: string; side: 'LONG' | 'SHORT'; type: 'MARKET' | 'LIMIT'; size: number; price?: number; leverage?: number; takeProfit?: number; stopLoss?: number }) =>
       submitOrder({ ...args, side: args.side === 'LONG' ? 'BUY' : 'SELL' }),
     [submitOrder],
   );

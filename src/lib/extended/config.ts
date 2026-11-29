@@ -44,3 +44,12 @@ export const toMarketName = (symbol: string): string => `${symbol.split(/[-/]/)[
  * charged only their actual rate; the builder fee is added on top.
  */
 export const EXTENDED_MAX_FEE_RATE = '0.00055';
+
+/**
+ * Lifetime of an order that carries take profit / stop loss legs. The legs share the main order's
+ * expiry (it is part of what the user signs), so it has to outlast the position. Extended caps it at 3 months.
+ */
+export const TPSL_ORDER_TTL_MS = 28 * 24 * 60 * 60 * 1000;
+
+/** How far past the trigger a stop loss's limit price is set so it still fills in a fast market (1%). */
+export const STOP_LOSS_SLIPPAGE = 0.01;
