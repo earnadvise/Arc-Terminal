@@ -197,7 +197,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [activePairSymbol, setActivePairSymbol] = useState<string>('BTC-PERP');
   const [timeframe, setTimeframe] = useState<string>('1h');
   const [leverageState, setLeverageState] = useState<number>(10);
-  const setLeverage = (lev: number) => setLeverageState(Math.min(20, Math.max(1, lev)));
+  const setLeverage = (lev: number) => setLeverageState(Math.min(125, Math.max(1, lev)));
   const leverage = leverageState;
   const [marginMode, setMarginMode] = useState<'CROSS' | 'ISOLATED'>('CROSS');
   const [walletConnected, setWalletConnected] = useState<boolean>(false);

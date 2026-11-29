@@ -246,6 +246,8 @@ export function useExtended(walletAddress: string) {
   const [closedPositions, setClosedPositions] = useState<ExtendedClosedPosition[]>([]);
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [progress, setProgress] = useState<UnlockProgress | null>(null);
+  const [maxLeverage, setMaxLeverage] = useState<Record<string, number>>({});
+  const withdrawableRef = useRef(0);
   const unlocked = useRef<Unlocked | null>(null);
   const stored = useRef<StoredSession | null>(null);
 
@@ -342,6 +344,48 @@ export function useExtended(walletAddress: string) {
       clearInterval(historyTimer);
     };
   }, [hasSession, refresh, refreshHistory]);
+
+  // Each Extended market has its own maximum leverage. Read them (public data) so the slider matches Extended.
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      try {
+        const markets = await extendedRequest<ExtendedMarket[]>('/api/v1/info/markets');
+        if (!active || !Array.isArray(markets)) return;
+        const next: Record<string, number> = {};
+        for (const m of markets) {
+          const lev = Math.floor(num(m.tradingConfig?.maxLeverage));
+          if (m.active && lev >= 1) next[toAppSymbol(m.name)] = lev;
+        }
+        setMaxLeverage(next);
+      } catch {
+        /* keep the previous values */
+      }
+    };
+    load();
+    const timer = setInterval(load, 10 * 60 * 1000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, []);
+
+  useEffect(() => {
+    withdrawableRef.current = balance.withdrawable;
+  }, [balance.withdrawable]);
+
+  /** Fee preview for a deposit or withdrawal. Read-only: uses the saved access key, never asks for a signature. */
+  const previewQuote = useCallback(async (kind: 'deposit' | 'withdraw', amount: string): Promise<DepositQuote | null> => {
+    const apiKey = stored.current?.apiKey;
+    if (!apiKey) return null;
+    try {
+      return kind === 'deposit'
+        ? await quoteArcDeposit(apiKey, amount)
+        : await quoteArcWithdraw(apiKey, amount, withdrawableRef.current);
+    } catch {
+      return null;
+    }
+  }, []);
 
   /** Unlock trading: one signature re-derives the Stark key. First time also creates the account and API key. */
   const connect = useCallback(async (): Promise<Unlocked> => {
@@ -580,7 +624,7 @@ export function useExtended(walletAddress: string) {
   );
 
   return {
-    status, hasSession, busy, progress, balance, positions, openOrders, fills, closedPositions, historyLoaded, refreshHistory,
+    status, hasSession, busy, progress, maxLeverage, previewQuote, balance, positions, openOrders, fills, closedPositions, historyLoaded, refreshHistory,
     connect, refresh, placeOrder, closePosition, cancelOrder, quoteDeposit, deposit, quoteWithdraw, withdraw,
   };
 }

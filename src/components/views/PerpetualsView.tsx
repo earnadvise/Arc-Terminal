@@ -29,6 +29,13 @@ export default function PerpetualsView() {
 
   // Trading runs on Extended: balance, positions and orders come from the user's own Extended account.
   const ext = useExtended(walletAddress);
+  // Extended sets a maximum leverage per market. Match it, and keep the chosen leverage within it.
+  const maxLev = Math.max(1, ext.maxLeverage[activePair.symbol] ?? 20);
+  const leveragePresets = [1, 2, 5, 10, 20, 25, 50, 100].filter((x) => x < maxLev).concat(maxLev);
+  React.useEffect(() => {
+    if (leverage > maxLev) setLeverage(maxLev);
+  }, [maxLev, leverage, setLeverage]);
+  const quoteAtRef = useRef(0);
   const [exitsOpen, setExitsOpen] = useState(false);
   const [entryTp, setEntryTp] = useState('');
   const [entrySl, setEntrySl] = useState('');
@@ -74,6 +81,27 @@ export default function PerpetualsView() {
     const [marginAction, setMarginAction] = useState<'deposit' | 'withdraw' | null>(null);
     const [marginAmount, setMarginAmount] = useState<string>('');
     const [depositQuote, setDepositQuote] = useState<DepositQuote | null>(null); const [depositChain, setDepositChain] = useState<string>('Arc');
+  // Show the bridge fee as soon as an amount is typed (read-only, no signature needed once unlocked).
+  React.useEffect(() => {
+    if (!marginAction) return;
+    const amt = marginAmount.trim();
+    if (!ext.hasSession || !amt || !(parseFloat(amt) > 0)) {
+      setDepositQuote(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const q = await ext.previewQuote(marginAction, amt);
+      if (!cancelled) {
+        setDepositQuote(q);
+        quoteAtRef.current = Date.now();
+      }
+    }, 700);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [marginAction, marginAmount, ext.hasSession, ext.previewQuote]);
 
   const handleDownloadImage = async () => {
     if (shareCardRef.current) {
@@ -445,7 +473,23 @@ export default function PerpetualsView() {
                     <span>Leverage</span>
                     <span className="text-[#e5c07b]">{leverage}x</span>
                   </div>
-                  <input type="range" min="1" max="50" value={leverage} onChange={(e) => setLeverage(parseInt(e.target.value))} className="w-full accent-[#e5c07b] mb-4" />
+                  <input type="range" min="1" max={maxLev} step="1" value={Math.min(leverage, maxLev)} onChange={(e) => setLeverage(parseInt(e.target.value))} className="w-full accent-[#e5c07b] mb-2" />
+                  <div className="flex justify-between text-[9px] font-bold text-slate-500 dark:text-[#8a8a9e] mb-3">
+                    <span>1x</span>
+                    <span>Max {maxLev}x</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1 mb-4">
+                    {leveragePresets.map((x) => (
+                      <button
+                        key={x}
+                        type="button"
+                        onClick={() => setLeverage(x)}
+                        className={`px-2 py-1 rounded text-[10px] font-bold border transition-colors ${leverage === x ? 'bg-[#e5c07b] text-slate-900 border-[#e5c07b]' : 'text-slate-500 dark:text-[#8a8a9e] border-slate-200 dark:border-[#1e1e24] hover:border-[#e5c07b]/50'}`}
+                      >
+                        {x === maxLev && x !== 1 ? 'Max' : `${x}x`}
+                      </button>
+                    ))}
+                  </div>
                   <button onClick={() => setShowLeverageDropdown(false)} className="w-full py-1.5 bg-[#e5c07b] text-slate-900 text-xs font-bold rounded hover:bg-[#d4ae6a]">Confirm</button>
                 </div>
               )}
@@ -1062,14 +1106,19 @@ export default function PerpetualsView() {
                                             <button 
                 onClick={async () => {
                   const isDeposit = marginAction === 'deposit';
-                  if (!depositQuote) {
-                    const { quote, message } = isDeposit
+                  // One click: use the fee preview if it is still fresh, otherwise get a new quote, then send.
+                  let quote = depositQuote && Date.now() - quoteAtRef.current < 90_000 ? depositQuote : null;
+                  if (!quote) {
+                    const r = isDeposit
                       ? await ext.quoteDeposit(marginAmount.trim())
                       : await ext.quoteWithdraw(marginAmount.trim());
-                    if (quote) { setDepositQuote(quote); } else { addNotification('error', isDeposit ? 'Deposit' : 'Withdraw', message); }
-                    return;
+                    if (!r.quote) {
+                      addNotification('error', isDeposit ? 'Deposit' : 'Withdraw', r.message);
+                      return;
+                    }
+                    quote = r.quote;
                   }
-                  const res = isDeposit ? await ext.deposit(depositQuote) : await ext.withdraw(depositQuote);
+                  const res = isDeposit ? await ext.deposit(quote) : await ext.withdraw(quote);
                   addNotification(
                     res.success ? 'success' : 'error',
                     res.success ? (isDeposit ? 'Deposit Sent' : 'Withdrawal Requested') : (isDeposit ? 'Deposit Failed' : 'Withdrawal Failed'),
@@ -1080,7 +1129,7 @@ export default function PerpetualsView() {
                 }} 
                 disabled={isProcessing}
                 className="flex-1 py-2.5 rounded-xl text-sm font-bold text-slate-900 bg-[#e5c07b] hover:bg-[#d4ae6a] transition-colors shadow-lg shadow-[#e5c07b]/30 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
-                {isProcessing ? <Loader2 size={16} className="animate-spin" /> : depositQuote ? (marginAction === 'deposit' ? 'Confirm Deposit' : 'Confirm Withdrawal') : 'Get Quote'}
+                {isProcessing ? <Loader2 size={16} className="animate-spin" /> : marginAction === 'deposit' ? 'Deposit' : 'Withdraw'}
               </button>
             </div>
           </div>
