@@ -13,7 +13,7 @@ import {
   matchAccount,
   onboardAccount,
 } from './onboarding';
-import { buildSignedOrder, type ExtendedMarket } from './orders';
+import { buildSignedOrder, buildSignedPositionExits, maxAffordableQty, type ExtendedMarket } from './orders';
 import { executeArcDeposit, executeArcWithdraw, quoteArcDeposit, quoteArcWithdraw, type DepositQuote } from './funding';
 
 export interface ExtendedBalance {
@@ -61,6 +61,8 @@ interface RawOrder {
   qty: string;
   filledQty?: string;
   trigger?: { triggerPrice?: string };
+  takeProfit?: { triggerPrice?: string };
+  stopLoss?: { triggerPrice?: string };
   createdTime?: number;
 }
 
@@ -71,6 +73,31 @@ interface RawFee {
 
 const EMPTY_BALANCE: ExtendedBalance = { equity: 0, available: 0, withdrawable: 0, unrealisedPnl: 0 };
 const storageKey = (address: string) => `extended:v1:${address.toLowerCase()}`;
+// The trading key is only kept for the life of this browser tab (sessionStorage), never in
+// localStorage, so a page reload does not need another signature but closing the tab locks it.
+const tabKeyName = (address: string) => `extended:tabkey:${address.toLowerCase()}`;
+const readTabKey = (address: string): { publicKey: string; privateKey: string } | null => {
+  try {
+    const raw = sessionStorage.getItem(tabKeyName(address));
+    return raw ? (JSON.parse(raw) as { publicKey: string; privateKey: string }) : null;
+  } catch {
+    return null;
+  }
+};
+const saveTabKey = (address: string, publicKey: string, privateKey: string) => {
+  try {
+    sessionStorage.setItem(tabKeyName(address), JSON.stringify({ publicKey, privateKey }));
+  } catch {
+    /* storage unavailable: the user simply signs again next time */
+  }
+};
+
+export interface UnlockProgress {
+  step: number;
+  total: number;
+  label: string;
+}
+
 const num = (v: string | number | undefined) => Number(v ?? 0) || 0;
 const toAppSymbol = (market: string) => `${market.split('-')[0]}-PERP`;
 
@@ -79,7 +106,15 @@ const toOpenOrder = (o: RawOrder, leverageByMarket: Record<string, number>): Ope
   symbol: toAppSymbol(o.market),
   side: o.side,
   type: o.type === 'CONDITIONAL' ? 'STOP' : o.type === 'TPSL' ? 'TPSL' : 'LIMIT',
-  price: num(o.type === 'CONDITIONAL' ? o.trigger?.triggerPrice : o.price),
+  price: num(
+    o.type === 'CONDITIONAL'
+      ? o.trigger?.triggerPrice
+      : o.type === 'TPSL'
+        ? (o.takeProfit?.triggerPrice ?? o.stopLoss?.triggerPrice ?? o.price)
+        : o.price,
+  ),
+  tpPrice: o.type === 'TPSL' && num(o.takeProfit?.triggerPrice) > 0 ? num(o.takeProfit?.triggerPrice) : undefined,
+  slPrice: o.type === 'TPSL' && num(o.stopLoss?.triggerPrice) > 0 ? num(o.stopLoss?.triggerPrice) : undefined,
   amount: num(o.qty) - num(o.filledQty),
   leverage: leverageByMarket[o.market] ?? 0,
   marginMode: 'CROSS',
@@ -210,6 +245,9 @@ export function useExtended(walletAddress: string) {
   const [fills, setFills] = useState<ExtendedFill[]>([]);
   const [closedPositions, setClosedPositions] = useState<ExtendedClosedPosition[]>([]);
   const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [progress, setProgress] = useState<UnlockProgress | null>(null);
+  const [maxLeverage, setMaxLeverage] = useState<Record<string, number>>({});
+  const withdrawableRef = useRef(0);
   const unlocked = useRef<Unlocked | null>(null);
   const stored = useRef<StoredSession | null>(null);
 
@@ -218,7 +256,14 @@ export function useExtended(walletAddress: string) {
     unlocked.current = null;
     stored.current = walletAddress ? readStored(walletAddress) : null;
     setHasSession(Boolean(stored.current));
-    setStatus('idle');
+    // Same tab, page reloaded: reuse the trading key so no signature is needed again.
+    const tabKey = walletAddress ? readTabKey(walletAddress) : null;
+    if (stored.current && tabKey && BigInt(tabKey.publicKey) === BigInt(stored.current.publicKey)) {
+      unlocked.current = { ...stored.current, privateKey: tabKey.privateKey };
+      setStatus('ready');
+    } else {
+      setStatus('idle');
+    }
     setBalance(EMPTY_BALANCE);
     setPositions([]);
     setOpenOrders([]);
@@ -300,6 +345,48 @@ export function useExtended(walletAddress: string) {
     };
   }, [hasSession, refresh, refreshHistory]);
 
+  // Each Extended market has its own maximum leverage. Read them (public data) so the slider matches Extended.
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      try {
+        const markets = await extendedRequest<ExtendedMarket[]>('/api/v1/info/markets');
+        if (!active || !Array.isArray(markets)) return;
+        const next: Record<string, number> = {};
+        for (const m of markets) {
+          const lev = Math.floor(num(m.tradingConfig?.maxLeverage));
+          if (m.active && lev >= 1) next[toAppSymbol(m.name)] = lev;
+        }
+        setMaxLeverage(next);
+      } catch {
+        /* keep the previous values */
+      }
+    };
+    load();
+    const timer = setInterval(load, 10 * 60 * 1000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, []);
+
+  useEffect(() => {
+    withdrawableRef.current = balance.withdrawable;
+  }, [balance.withdrawable]);
+
+  /** Fee preview for a deposit or withdrawal. Read-only: uses the saved access key, never asks for a signature. */
+  const previewQuote = useCallback(async (kind: 'deposit' | 'withdraw', amount: string): Promise<DepositQuote | null> => {
+    const apiKey = stored.current?.apiKey;
+    if (!apiKey) return null;
+    try {
+      return kind === 'deposit'
+        ? await quoteArcDeposit(apiKey, amount)
+        : await quoteArcWithdraw(apiKey, amount, withdrawableRef.current);
+    } catch {
+      return null;
+    }
+  }, []);
+
   /** Unlock trading: one signature re-derives the Stark key. First time also creates the account and API key. */
   const connect = useCallback(async (): Promise<Unlocked> => {
     if (unlocked.current) return unlocked.current;
@@ -311,10 +398,15 @@ export function useExtended(walletAddress: string) {
       if ((await signer.getAddress()).toLowerCase() !== walletAddress.toLowerCase()) {
         throw new Error('Switch your wallet to the connected account and try again.');
       }
+      const returning = Boolean(stored.current);
+      let total = returning ? 1 : 3;
+      setProgress({ step: 1, total, label: 'Confirm in your wallet: create your trading key' });
       const keys = await deriveKeysFromWallet(signer);
 
       let session = stored.current;
       if (!session || BigInt(session.publicKey) !== BigInt(keys.publicKey)) {
+        total = 3;
+        setProgress({ step: 2, total, label: 'Confirm in your wallet: find your Extended account' });
         // Extended answers 401/404 for a wallet that has no account yet, so treat that as "none".
         const accounts = await listAccounts(signer).catch((e) => {
           if (e instanceof ExtendedError && (e.httpStatus === 401 || e.httpStatus === 404)) return [];
@@ -325,7 +417,13 @@ export function useExtended(walletAddress: string) {
             'This wallet already has an Extended account created with a different key (for example a Starknet wallet), so it cannot trade here.',
           );
         }
-        const account = matchAccount(accounts, keys) ?? (await onboardAccount(signer, keys));
+        let account = matchAccount(accounts, keys);
+        if (!account) {
+          total = 4;
+          setProgress({ step: 3, total, label: 'Confirm in your wallet: create your Extended account' });
+          account = await onboardAccount(signer, keys);
+        }
+        setProgress({ step: total, total, label: 'Confirm in your wallet: create your access key' });
         const apiKey = await createApiKey(signer, account);
         session = { apiKey, vault: account.l2Vault, publicKey: keys.publicKey };
         localStorage.setItem(storageKey(walletAddress), JSON.stringify(session));
@@ -333,11 +431,14 @@ export function useExtended(walletAddress: string) {
         setHasSession(true);
       }
       unlocked.current = { ...session, privateKey: keys.privateKey };
+      saveTabKey(walletAddress, session.publicKey, keys.privateKey);
       setStatus('ready');
       return unlocked.current;
     } catch (e) {
       setStatus('idle');
       throw e;
+    } finally {
+      setProgress(null);
     }
   }, [walletAddress]);
 
@@ -350,6 +451,8 @@ export function useExtended(walletAddress: string) {
       price?: number;
       leverage?: number;
       reduceOnly?: boolean;
+      takeProfit?: number;
+      stopLoss?: number;
     }): Promise<ExtendedResult> => {
       setBusy(true);
       try {
@@ -377,15 +480,50 @@ export function useExtended(walletAddress: string) {
         const cap = num(fees[0]?.builderFeeRate);
         const builderFee = String(cap > 0 ? Math.min(EXTENDED_BUILDER_FEE, cap) : EXTENDED_BUILDER_FEE);
 
+        // Check the order against Extended's own prices and cost rule. If the size is only slightly too
+        // large (for example from the Max slider), trim it to fit instead of failing.
+        let size = args.size;
+        let trimmedNote = '';
+        if (!args.reduceOnly) {
+          const bal = await extendedRequest<Record<string, string>>('/api/v1/user/balance', { apiKey: session.apiKey }).catch(() => null);
+          const available = num(bal?.availableForTrade);
+          const fit = maxAffordableQty({
+            market,
+            side: args.side,
+            type: args.type,
+            limitPrice: args.price !== undefined ? String(args.price) : undefined,
+            leverage: args.leverage ?? 1,
+            available,
+            takerFeeRate,
+            builderFee,
+          });
+          const minSize = num(market.tradingConfig.minOrderSize);
+          if (size > fit.toNumber()) {
+            if (fit.toNumber() >= minSize && size <= fit.toNumber() * 1.15) {
+              trimmedNote = ` (size trimmed from ${size} to ${fit.toString()} to fit your balance)`;
+              size = fit.toNumber();
+            } else {
+              const coin = marketName.split('-')[0];
+              throw new Error(
+                fit.toNumber() >= minSize
+                  ? `Not enough balance for that size. The most you can open here is about ${fit.toString()} ${coin} at ${args.leverage ?? 1}x.`
+                  : `Not enough available balance to open this position at ${args.leverage ?? 1}x. Deposit more or lower the leverage.`,
+              );
+            }
+          }
+        }
+
         const body = buildSignedOrder(
           { vault: session.vault, publicKey: session.publicKey, privateKey: session.privateKey },
           {
             market,
             side: args.side,
             type: args.type,
-            qty: String(args.size),
+            qty: String(size),
             price: args.price !== undefined ? String(args.price) : undefined,
             reduceOnly: args.reduceOnly,
+            takeProfit: args.takeProfit ? { triggerPrice: String(args.takeProfit) } : undefined,
+            stopLoss: args.stopLoss ? { triggerPrice: String(args.stopLoss) } : undefined,
             takerFeeRate,
             builderId: EXTENDED_BUILDER_ID,
             builderFee,
@@ -395,7 +533,7 @@ export function useExtended(walletAddress: string) {
         setTimeout(refresh, 1500);
         setTimeout(() => void refreshHistory(), 2000);
         setTimeout(() => void refreshHistory(), 7000);
-        return { success: true, message: `${args.side === 'BUY' ? 'Buy' : 'Sell'} order sent for ${body.qty} ${marketName}` };
+        return { success: true, message: `${args.side === 'BUY' ? 'Buy' : 'Sell'} order sent for ${body.qty} ${marketName}${trimmedNote}` };
       } catch (e) {
         return { success: false, message: messageOf(e) };
       } finally {
@@ -406,7 +544,7 @@ export function useExtended(walletAddress: string) {
   );
 
   const placeOrder = useCallback(
-    (args: { symbol: string; side: 'LONG' | 'SHORT'; type: 'MARKET' | 'LIMIT'; size: number; price?: number; leverage?: number }) =>
+    (args: { symbol: string; side: 'LONG' | 'SHORT'; type: 'MARKET' | 'LIMIT'; size: number; price?: number; leverage?: number; takeProfit?: number; stopLoss?: number }) =>
       submitOrder({ ...args, side: args.side === 'LONG' ? 'BUY' : 'SELL' }),
     [submitOrder],
   );
@@ -424,6 +562,57 @@ export function useExtended(walletAddress: string) {
       });
     },
     [positions, submitOrder],
+  );
+
+  /** Take profit / stop loss for a position that is already open. Closes the whole position when it triggers. */
+  const setPositionExits = useCallback(
+    async (positionId: string, exits: { takeProfit?: number; stopLoss?: number }): Promise<ExtendedResult> => {
+      const pos = positions.find((p) => p.id === positionId);
+      if (!pos) return { success: false, message: 'Position not found. It may already be closed.' };
+      setBusy(true);
+      try {
+        const session = await connect();
+        const marketName = toMarketName(pos.symbol);
+        const [market] = await extendedRequest<ExtendedMarket[]>('/api/v1/info/markets', { query: { market: marketName } });
+        const fees = await extendedRequest<RawFee[]>('/api/v1/user/fees', {
+          apiKey: session.apiKey,
+          query: { market: marketName, builderId: EXTENDED_BUILDER_ID },
+        }).catch(() => [] as RawFee[]);
+        const fetchedRate = num(fees[0]?.takerFeeRate);
+        const takerFeeRate = fetchedRate > num(EXTENDED_MAX_FEE_RATE) ? String(fetchedRate) : EXTENDED_MAX_FEE_RATE;
+        const cap = num(fees[0]?.builderFeeRate);
+        const builderFee = String(cap > 0 ? Math.min(EXTENDED_BUILDER_FEE, cap) : EXTENDED_BUILDER_FEE);
+
+        const body = buildSignedPositionExits(
+          { vault: session.vault, publicKey: session.publicKey, privateKey: session.privateKey },
+          {
+            market,
+            positionSide: pos.side,
+            takeProfit: exits.takeProfit ? { triggerPrice: String(exits.takeProfit) } : undefined,
+            stopLoss: exits.stopLoss ? { triggerPrice: String(exits.stopLoss) } : undefined,
+            takerFeeRate,
+            builderId: EXTENDED_BUILDER_ID,
+            builderFee,
+            referencePrice: pos.markPrice || pos.entryPrice,
+          },
+        );
+        try {
+          await extendedRequest('/api/v1/user/order', { method: 'POST', apiKey: session.apiKey, body });
+        } catch (e) {
+          if (/POSITION_TPSL_CONFLICT|already exists/i.test(messageOf(e))) {
+            throw new Error('This position already has a take profit / stop loss. Cancel it in Open Orders first, then set a new one.');
+          }
+          throw e;
+        }
+        setTimeout(refresh, 1500);
+        return { success: true, message: `Take profit / stop loss set for your ${pos.symbol} position.` };
+      } catch (e) {
+        return { success: false, message: messageOf(e) };
+      } finally {
+        setBusy(false);
+      }
+    },
+    [positions, connect, refresh],
   );
 
   const cancelOrder = useCallback(
@@ -519,7 +708,7 @@ export function useExtended(walletAddress: string) {
   );
 
   return {
-    status, hasSession, busy, balance, positions, openOrders, fills, closedPositions, historyLoaded, refreshHistory,
-    connect, refresh, placeOrder, closePosition, cancelOrder, quoteDeposit, deposit, quoteWithdraw, withdraw,
+    status, hasSession, busy, progress, maxLeverage, previewQuote, balance, positions, openOrders, fills, closedPositions, historyLoaded, refreshHistory,
+    connect, refresh, placeOrder, closePosition, setPositionExits, cancelOrder, quoteDeposit, deposit, quoteWithdraw, withdraw,
   };
 }

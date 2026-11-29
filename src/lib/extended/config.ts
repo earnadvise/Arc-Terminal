@@ -44,3 +44,23 @@ export const toMarketName = (symbol: string): string => `${symbol.split(/[-/]/)[
  * charged only their actual rate; the builder fee is added on top.
  */
 export const EXTENDED_MAX_FEE_RATE = '0.00055';
+
+/**
+ * Lifetime of an order that carries take profit / stop loss legs. The legs share the main order's
+ * expiry (it is part of what the user signs), so it has to outlast the position. Extended caps it at 3 months.
+ */
+export const TPSL_ORDER_TTL_MS = 28 * 24 * 60 * 60 * 1000;
+
+/** How far past the trigger a stop loss's limit price is set so it still fills in a fast market (1%). */
+export const STOP_LOSS_SLIPPAGE = 0.01;
+
+/**
+ * What Extended reserves for an order, per 1 USDC of position value at the current price.
+ * Extended's order cost is margin (1 / leverage) at the order price, plus any "open loss" (how much worse
+ * than the index price the order may fill, which is the market-order buffer), plus the maximum fee.
+ * Limit orders at or inside the market have no open loss.
+ */
+export function orderCostPerUnit(leverage: number, isMarketOrder: boolean): number {
+  const buffer = isMarketOrder ? MARKET_ORDER_BUFFER : 0;
+  return (1 / Math.max(leverage, 1)) * (1 + buffer) + buffer + Number(EXTENDED_MAX_FEE_RATE) + EXTENDED_BUILDER_FEE;
+}

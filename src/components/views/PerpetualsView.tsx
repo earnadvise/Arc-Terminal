@@ -7,7 +7,7 @@ import TradingViewChart from './TradingViewChart';
 import { Search, Scale, CircleAlert, ShieldCheck, Loader2 } from 'lucide-react';
 import { useExtended } from '@/lib/extended/useExtended';
 import type { DepositQuote } from '@/lib/extended/funding';
-import { EXTENDED_BUILDER_FEE, EXTENDED_MAX_FEE_RATE, MARKET_ORDER_BUFFER } from '@/lib/extended/config';
+import { orderCostPerUnit } from '@/lib/extended/config';
 export default function PerpetualsView() {
   const {
     markets,
@@ -29,6 +29,16 @@ export default function PerpetualsView() {
 
   // Trading runs on Extended: balance, positions and orders come from the user's own Extended account.
   const ext = useExtended(walletAddress);
+  // Extended sets a maximum leverage per market. Match it, and keep the chosen leverage within it.
+  const maxLev = Math.max(1, ext.maxLeverage[activePair.symbol] ?? 20);
+  const leveragePresets = [1, 2, 5, 10, 20, 25, 50, 100].filter((x) => x < maxLev).concat(maxLev);
+  React.useEffect(() => {
+    if (leverage > maxLev) setLeverage(maxLev);
+  }, [maxLev, leverage, setLeverage]);
+  const quoteAtRef = useRef(0);
+  const [exitsOpen, setExitsOpen] = useState(false);
+  const [entryTp, setEntryTp] = useState('');
+  const [entrySl, setEntrySl] = useState('');
   const [regionBlocked, setRegionBlocked] = useState(false);
   React.useEffect(() => {
     fetch('/api/geo')
@@ -71,6 +81,27 @@ export default function PerpetualsView() {
     const [marginAction, setMarginAction] = useState<'deposit' | 'withdraw' | null>(null);
     const [marginAmount, setMarginAmount] = useState<string>('');
     const [depositQuote, setDepositQuote] = useState<DepositQuote | null>(null); const [depositChain, setDepositChain] = useState<string>('Arc');
+  // Show the bridge fee as soon as an amount is typed (read-only, no signature needed once unlocked).
+  React.useEffect(() => {
+    if (!marginAction) return;
+    const amt = marginAmount.trim();
+    if (!ext.hasSession || !amt || !(parseFloat(amt) > 0)) {
+      setDepositQuote(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const q = await ext.previewQuote(marginAction, amt);
+      if (!cancelled) {
+        setDepositQuote(q);
+        quoteAtRef.current = Date.now();
+      }
+    }, 700);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [marginAction, marginAmount, ext.hasSession, ext.previewQuote]);
 
   const handleDownloadImage = async () => {
     if (shareCardRef.current) {
@@ -106,6 +137,28 @@ export default function PerpetualsView() {
       return;
     }
     if (parsedSize <= 0) { addNotification('error', 'Order', 'Enter a size.'); return; }
+    const tp = exitsOpen && entryTp ? parseFloat(entryTp) : undefined;
+    const sl = exitsOpen && entrySl ? parseFloat(entrySl) : undefined;
+    const entryRef = orderType === 'Limit' ? parsedPrice : activePair.lastPrice;
+    const long = side === 'LONG';
+    if ((tp !== undefined && (isNaN(tp) || tp <= 0)) || (sl !== undefined && (isNaN(sl) || sl <= 0))) {
+      addNotification('error', 'TP/SL', 'Enter valid take profit and stop loss prices.'); return;
+    }
+    if (tp !== undefined && (long ? tp <= entryRef : tp >= entryRef)) {
+      addNotification('error', 'TP/SL', `Take profit must be ${long ? 'above' : 'below'} the entry price.`); return;
+    }
+    if (sl !== undefined && (long ? sl >= entryRef : sl <= entryRef)) {
+      addNotification('error', 'TP/SL', `Stop loss must be ${long ? 'below' : 'above'} the entry price.`); return;
+    }
+    // Catch an order that Extended would reject for cost, and say what size fits instead.
+    const notional = parsedSize * entryRef;
+    const needed = notional * orderCostPerUnit(leverage, orderType !== 'Limit');
+    // The order is trimmed automatically when it is only a little over; refuse only clearly oversized orders here.
+    if (ext.hasSession && needed > hlBalance * 1.15) {
+      const fits = Math.max(0, Math.floor(((hlBalance * 0.98) / orderCostPerUnit(leverage, orderType !== 'Limit') / entryRef) * 10000) / 10000);
+      addNotification('error', 'Not enough balance', `This order needs about $${needed.toFixed(2)} (margin plus the price buffer and fees) but you have $${hlBalance.toFixed(2)}. At ${leverage}x, up to about ${fits} ${activePair.symbol.split('-')[0]} fits.`);
+      return;
+    }
     addNotification('info', 'Confirm in wallet', 'Sign the request in your wallet to continue.');
     const res = await ext.placeOrder({
       symbol: activePair.symbol,
@@ -114,6 +167,8 @@ export default function PerpetualsView() {
       size: parsedSize,
       price: orderType === 'Limit' ? parsedPrice : undefined,
       leverage,
+      takeProfit: tp,
+      stopLoss: sl,
     });
     addNotification(res.success ? 'success' : 'error', res.success ? 'Order Placed' : 'Execution Failed', res.message);
   };
@@ -370,6 +425,11 @@ export default function PerpetualsView() {
             </div>
           </div>
 
+          {ext.progress && (
+            <div className="mb-3 rounded-lg border border-[#e5c07b]/30 bg-[#e5c07b]/10 px-3 py-2 text-[11px] font-semibold text-[#e5c07b]">
+              Step {ext.progress.step} of {ext.progress.total}: {ext.progress.label}
+            </div>
+          )}
           {regionBlocked && (
             <div className="mb-3 rounded-lg border border-[#ef4444]/30 bg-[#ef4444]/10 px-3 py-2 text-[11px] font-semibold text-[#ef4444]">
               Trading through Extended is not available in your region.
@@ -385,6 +445,7 @@ export default function PerpetualsView() {
                   disabled={ext.busy}
                   onClick={async () => {
                     try {
+                      addNotification('info', 'One-time setup', 'You will see up to 3 quick wallet signatures. They cost no gas and no funds move.');
                       await ext.connect();
                       await ext.refresh();
                       addNotification('success', 'Trading unlocked', 'Your Extended balance and positions are now loaded.');
@@ -394,7 +455,7 @@ export default function PerpetualsView() {
                   }}
                   className="px-2 py-0.5 rounded bg-[#e5c07b] text-slate-900 text-[10px] font-bold hover:bg-[#d4ae6a] disabled:opacity-50"
                 >
-                  {ext.busy ? 'Unlocking...' : 'Unlock'}
+                  {ext.progress ? `Step ${ext.progress.step}/${ext.progress.total}` : ext.busy ? 'Unlocking...' : 'Unlock'}
                 </button>
               )}
               
@@ -421,7 +482,23 @@ export default function PerpetualsView() {
                     <span>Leverage</span>
                     <span className="text-[#e5c07b]">{leverage}x</span>
                   </div>
-                  <input type="range" min="1" max="50" value={leverage} onChange={(e) => setLeverage(parseInt(e.target.value))} className="w-full accent-[#e5c07b] mb-4" />
+                  <input type="range" min="1" max={maxLev} step="1" value={Math.min(leverage, maxLev)} onChange={(e) => setLeverage(parseInt(e.target.value))} className="w-full accent-[#e5c07b] mb-2" />
+                  <div className="flex justify-between text-[9px] font-bold text-slate-500 dark:text-[#8a8a9e] mb-3">
+                    <span>1x</span>
+                    <span>Max {maxLev}x</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1 mb-4">
+                    {leveragePresets.map((x) => (
+                      <button
+                        key={x}
+                        type="button"
+                        onClick={() => setLeverage(x)}
+                        className={`px-2 py-1 rounded text-[10px] font-bold border transition-colors ${leverage === x ? 'bg-[#e5c07b] text-slate-900 border-[#e5c07b]' : 'text-slate-500 dark:text-[#8a8a9e] border-slate-200 dark:border-[#1e1e24] hover:border-[#e5c07b]/50'}`}
+                      >
+                        {x === maxLev && x !== 1 ? 'Max' : `${x}x`}
+                      </button>
+                    ))}
+                  </div>
                   <button onClick={() => setShowLeverageDropdown(false)} className="w-full py-1.5 bg-[#e5c07b] text-slate-900 text-xs font-bold rounded hover:bg-[#d4ae6a]">Confirm</button>
                 </div>
               )}
@@ -469,9 +546,7 @@ export default function PerpetualsView() {
                    if (leverage > 0) {
                      // Extended reserves margin plus the maximum fee on every order, and prices a market order
                      // a little past the last price. Size the position so the whole order fits the balance.
-                     const costPerUnitOfPosition = 1 / leverage + Number(EXTENDED_MAX_FEE_RATE) + EXTENDED_BUILDER_FEE;
-                     const priceBuffer = orderType === 'Market' ? 1 + MARKET_ORDER_BUFFER : 1;
-                     const maxPos = (hlBalance * 0.99) / costPerUnitOfPosition / priceBuffer;
+                     const maxPos = (hlBalance * 0.98) / orderCostPerUnit(leverage, orderType === 'Market');
                      const targetPos = maxPos * (pct / 100);
                      setInputSize((Math.floor((targetPos / activePair.lastPrice) * 10000) / 10000).toString());
                    }
@@ -487,6 +562,49 @@ export default function PerpetualsView() {
             </div>
 
 
+          </div>
+
+          <div className="mb-3">
+            <button
+              type="button"
+              onClick={() => setExitsOpen(!exitsOpen)}
+              className="flex items-center gap-2 text-[11px] font-bold text-slate-500 dark:text-[#8a8a9e] hover:text-slate-900 dark:hover:text-white transition-colors"
+            >
+              <span className={`w-3.5 h-3.5 rounded border flex items-center justify-center text-[9px] ${exitsOpen ? 'bg-[#e5c07b] border-[#e5c07b] text-slate-900' : 'border-slate-400 dark:border-[#3a3a48]'}`}>{exitsOpen ? '✓' : ''}</span>
+              Take profit / Stop loss
+            </button>
+            {exitsOpen && (
+              <div className="mt-2 space-y-2">
+                {([
+                  { label: 'TP Price', value: entryTp, set: setEntryTp, tone: 'text-[#10b981]' },
+                  { label: 'SL Price', value: entrySl, set: setEntrySl, tone: 'text-[#ef4444]' },
+                ] as const).map((f) => {
+                  const ref = orderType === 'Limit' ? parsedPrice : activePair.lastPrice;
+                  const px = parseFloat(f.value);
+                  const pnl = !isNaN(px) && parsedSize > 0 ? (tradeSide === 'LONG' ? px - ref : ref - px) * parsedSize : null;
+                  return (
+                    <div key={f.label} className="relative">
+                      <label className={`absolute left-3 top-2 text-[10px] font-bold uppercase ${f.tone}`}>{f.label}</label>
+                      <input
+                        type="text"
+                        value={f.value}
+                        onChange={(e) => f.set(e.target.value)}
+                        placeholder="0.00"
+                        className="w-full pl-[66px] pr-24 py-2 bg-slate-100 dark:bg-[#18181c] border border-slate-200 dark:border-[#1e1e24] rounded focus:border-[#e5c07b] text-sm text-slate-900 dark:text-white number-mono outline-none"
+                      />
+                      {pnl !== null && (
+                        <span className={`absolute right-3 top-2.5 text-[10px] font-bold number-mono ${pnl >= 0 ? 'text-[#10b981]' : 'text-[#ef4444]'}`}>
+                          {pnl >= 0 ? '+' : '-'}${Math.abs(pnl).toFixed(2)}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+                <p className="text-[10px] text-slate-500 dark:text-[#8a8a9e]">
+                  These close the position this order opens. A stop loss fills as a limit order 1% past its trigger.
+                </p>
+              </div>
+            )}
           </div>
 
           <div className="text-[10px] text-slate-500 dark:text-[#8a8a9e] font-bold space-y-2 mb-4 bg-slate-100 dark:bg-[#18181c] p-3 rounded border border-slate-200 dark:border-[#1e1e24]">
@@ -642,15 +760,24 @@ export default function PerpetualsView() {
             </div>
             <div className="p-4 bg-slate-50 dark:bg-[#0c0c10] border-t border-slate-100 dark:border-[#1e1e24] flex gap-3">
               <button onClick={() => setTpSlPosition(null)} className="flex-1 py-2.5 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 bg-white dark:bg-[#121216] border border-slate-200 dark:border-[#1e1e24] hover:bg-slate-50 dark:hover:bg-slate-200 dark:hover:bg-slate-200 dark:bg-[#1f1f2e] transition-colors">Cancel</button>
-              <button onClick={async () => {
-                if (tpPrice || slPrice) {
-                  const tp = tpPrice ? parseFloat(tpPrice) : 0;
-                  const sl = slPrice ? parseFloat(slPrice) : 0;
-                  addNotification('info', 'TP/SL', 'Take profit and stop loss for Extended positions are coming soon.');
+              <button disabled={ext.busy} onClick={async () => {
+                const tp = tpPrice ? parseFloat(tpPrice) : undefined;
+                const sl = slPrice ? parseFloat(slPrice) : undefined;
+                if ((tp === undefined || isNaN(tp)) && (sl === undefined || isNaN(sl))) {
+                  addNotification('error', 'TP/SL', 'Enter a take profit or a stop loss price.');
+                  return;
                 }
-                setTpPrice('');
-                setSlPrice('');
-                setTpSlPosition(null);
+                addNotification('info', 'Confirm in wallet', 'Sign the request in your wallet to continue.');
+                const res = await ext.setPositionExits(tpSlPosition.id, {
+                  takeProfit: tp !== undefined && !isNaN(tp) ? tp : undefined,
+                  stopLoss: sl !== undefined && !isNaN(sl) ? sl : undefined,
+                });
+                addNotification(res.success ? 'success' : 'error', res.success ? 'TP/SL set' : 'TP/SL failed', res.message);
+                if (res.success) {
+                  setTpPrice('');
+                  setSlPrice('');
+                  setTpSlPosition(null);
+                }
               }} className="flex-1 py-2.5 rounded-xl text-sm font-bold text-slate-900 dark:text-white bg-[#e5c07b] hover:bg-[#d4ae6a] transition-colors shadow-lg shadow-[#e5c07b]/30">Confirm</button>
             </div>
           </div>
@@ -792,7 +919,7 @@ export default function PerpetualsView() {
                             {isGain ? '+' : ''}${pos.unrealizedPnl.toFixed(2)}
                           </td>
                           <td className="text-right pr-4 flex items-center justify-end gap-1 pt-2">
-                            <button onClick={() => addNotification('info', 'TP/SL', 'Take profit and stop loss for Extended positions are coming soon.')} className="px-2 py-1 text-[10px] font-bold text-slate-500 dark:text-[#8a8a9e] hover:text-slate-900 dark:text-white hover:bg-slate-200 dark:hover:bg-slate-200 dark:bg-[#1f1f2e] border border-slate-200 dark:border-[#1e1e24] rounded transition-all" title="Set TP/SL">TP/SL</button>
+                            <button onClick={() => { setTpPrice(''); setSlPrice(''); setTpSlPosition(pos); }} className="px-2 py-1 text-[10px] font-bold text-slate-500 dark:text-[#8a8a9e] hover:text-slate-900 dark:text-white hover:bg-slate-200 dark:hover:bg-slate-200 dark:bg-[#1f1f2e] border border-slate-200 dark:border-[#1e1e24] rounded transition-all" title="Set TP/SL">TP/SL</button>
                             <button onClick={() => setSharePosition(pos)} className="p-1 text-[#e5c07b] hover:bg-[#e5c07b]/10 border border-[#e5c07b]/30 rounded transition-all" title="Share PnL">
                               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
                             </button>
@@ -833,7 +960,7 @@ export default function PerpetualsView() {
                         <td className="py-2 pl-4">
                           <div className="font-bold text-slate-900 dark:text-white">{order.symbol}</div>
                           <div className={`text-[9px] font-bold ${order.side === 'BUY' ? 'text-[#10b981]' : 'text-[#ef4444]'}`}>
-                            {order.side === 'BUY' ? 'LONG' : 'SHORT'}{order.leverage > 0 ? ` ${Number(order.leverage).toLocaleString(undefined, { maximumFractionDigits: 2 })}x` : ''}
+                            {order.type === 'TPSL' ? (order.side === 'SELL' ? 'EXIT LONG' : 'EXIT SHORT') : order.side === 'BUY' ? 'LONG' : 'SHORT'}{order.type !== 'TPSL' && order.leverage > 0 ? ` ${Number(order.leverage).toLocaleString(undefined, { maximumFractionDigits: 2 })}x` : ''}
                           </div>
                         </td>
                         <td className="text-slate-700 dark:text-slate-300">{order.type === 'TPSL' ? 'TP/SL' : order.type}</td>
@@ -847,7 +974,7 @@ export default function PerpetualsView() {
                             <span>${order.price.toLocaleString()}</span>
                           )}
                         </td>
-                        <td className="number-mono text-slate-900 dark:text-white">{order.amount}</td>
+                        <td className="number-mono text-slate-900 dark:text-white">{order.type === 'TPSL' && !order.amount ? 'Position' : order.amount}</td>
                         <td className="text-right pr-4 py-1.5 flex items-center justify-end">
                           <button onClick={() => ext.cancelOrder(order.id).then((res) => { if (!res.success) addNotification('error', 'Cancel Failed', res.message); })} className="px-2 py-1 text-[10px] font-bold text-[#ef4444] border border-[#ef4444]/30 bg-[#ef4444]/10 rounded hover:bg-[#ef4444]/20 transition-all">Cancel</button>
                         </td>
@@ -995,14 +1122,19 @@ export default function PerpetualsView() {
                                             <button 
                 onClick={async () => {
                   const isDeposit = marginAction === 'deposit';
-                  if (!depositQuote) {
-                    const { quote, message } = isDeposit
+                  // One click: use the fee preview if it is still fresh, otherwise get a new quote, then send.
+                  let quote = depositQuote && Date.now() - quoteAtRef.current < 90_000 ? depositQuote : null;
+                  if (!quote) {
+                    const r = isDeposit
                       ? await ext.quoteDeposit(marginAmount.trim())
                       : await ext.quoteWithdraw(marginAmount.trim());
-                    if (quote) { setDepositQuote(quote); } else { addNotification('error', isDeposit ? 'Deposit' : 'Withdraw', message); }
-                    return;
+                    if (!r.quote) {
+                      addNotification('error', isDeposit ? 'Deposit' : 'Withdraw', r.message);
+                      return;
+                    }
+                    quote = r.quote;
                   }
-                  const res = isDeposit ? await ext.deposit(depositQuote) : await ext.withdraw(depositQuote);
+                  const res = isDeposit ? await ext.deposit(quote) : await ext.withdraw(quote);
                   addNotification(
                     res.success ? 'success' : 'error',
                     res.success ? (isDeposit ? 'Deposit Sent' : 'Withdrawal Requested') : (isDeposit ? 'Deposit Failed' : 'Withdrawal Failed'),
@@ -1013,7 +1145,7 @@ export default function PerpetualsView() {
                 }} 
                 disabled={isProcessing}
                 className="flex-1 py-2.5 rounded-xl text-sm font-bold text-slate-900 bg-[#e5c07b] hover:bg-[#d4ae6a] transition-colors shadow-lg shadow-[#e5c07b]/30 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
-                {isProcessing ? <Loader2 size={16} className="animate-spin" /> : depositQuote ? (marginAction === 'deposit' ? 'Confirm Deposit' : 'Confirm Withdrawal') : 'Get Quote'}
+                {isProcessing ? <Loader2 size={16} className="animate-spin" /> : marginAction === 'deposit' ? 'Deposit' : 'Withdraw'}
               </button>
             </div>
           </div>
