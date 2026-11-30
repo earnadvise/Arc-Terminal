@@ -442,15 +442,9 @@ export default function SwapView() {
             let txValue: string = '0x0';
             
             if (!lifiRes.ok || !lifiData.transactionRequest) {
-               console.warn('LI.FI rejected quote. Falling back to local Arc Router.');
-               
-               // FALLBACK: Execute direct Swap
-               const { SWAP_ROUTER_ADDRESS, calculateMinOutput, encodeExactInputSingle, getPoolFee } = await import('@/lib/swapRouter');
-               const minOut = calculateMinOutput(parsed, fromData.dec, toData.dec, parseFloat(slippage), (fromPrice/toPrice));
-               const poolFee = getPoolFee(fromToken, toToken);
-               
-               txBytesToExecute = encodeExactInputSingle(fromData.addr, toData.addr, poolFee, amountInWei, minOut);
-               targetRouter = SWAP_ROUTER_ADDRESS;
+               // No live route. We no longer fall back to the old Arc Terminal router: it has no code on Arc Mainnet,
+               // so a swap sent to it would do nothing while still asking for an approval.
+               throw new Error(lifiData?.message || 'No swap route is available for this pair right now. Try a smaller amount or a different pair.');
             } else {
                // SUCCESS: Use LI.FI route
                txBytesToExecute = lifiData.transactionRequest.data;
