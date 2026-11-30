@@ -161,92 +161,74 @@ export default function BridgeView() {
     'Avalanche': { id: 43114, usdc: '0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E' }
   };
 
-  // Poll LI.FI & Polymer status until funds actually arrive on destination chain
-  const pollBridgeStatus = async (txHash: string, targetNet: string, targetAddress: string) => {
-    setStep('ATTESTING');
-    setCrossChainStatus(`Waiting for the transfer to finish (${etaRef.current})...`);
-    const defaultTracker = `https://lifi-explorer.polymer.zone/transfer/mainnet/${txHash}`;
-    setBridgeTrackerUrl(defaultTracker);
+  // Circle App Kit chain names (the kit uses names, not numeric chain ids).
+  const KIT_CHAINS: Record<string, string> = {
+    'Arbitrum': 'Arbitrum',
+    'Base': 'Base',
+    'Ethereum': 'Ethereum',
+    'Optimism': 'Optimism',
+    'Avalanche': 'Avalanche',
+    'Polygon': 'Polygon',
+    'Arc Mainnet': 'Arc',
+  };
 
-    const check = async (): Promise<boolean> => {
+  // A transfer that stopped part-way (for example after the burn) is resumed, never restarted,
+  // so the USDC that was already burned is not lost or spent twice.
+  const retryRef = useRef<{ key: string; result: any } | null>(null);
+
+  const loadKit = async (eth: any) => {
+    const { AppKit } = await import('@circle-fin/app-kit');
+    const { createEthersAdapterFromProvider } = await import('@circle-fin/adapter-ethers-v6');
+    const kit = new AppKit();
+    const adapter = await createEthersAdapterFromProvider({ provider: eth });
+    return { kit, adapter };
+  };
+
+  // Live fee preview from Circle's kit, so the cost is visible before you press Bridge.
+  const [feeText, setFeeText] = useState('');
+  useEffect(() => {
+    setFeeText('');
+    const v = parseFloat(amount);
+    if (!walletConnected || isNaN(v) || v <= 0 || fromNet === toNet) return;
+    let cancelled = false;
+    const t = setTimeout(async () => {
       try {
-        const res = await fetch(`https://li.quest/v1/status?txHash=${txHash}`);
-        if (!res.ok) return false;
-        const data = await res.json();
-
-        if (data.bridgeExplorerLink) {
-          setBridgeTrackerUrl(data.bridgeExplorerLink);
-        }
-
-        if (data.status === 'DONE') {
-          const destHash = data.receiving?.txHash;
-          if (destHash) {
-            setDestTxHash(destHash);
-            setDestExplorerUrl(`${getExplorerBase(targetNet)}${destHash}`);
-          }
-          setStep('SUCCESS');
-          setCrossChainStatus('Funds successfully minted and arrived!');
-
-          // Refresh Arc balance directly from RPC if destination is Arc
-          if (targetNet === 'Arc Mainnet') {
-            try {
-              const arcRpc = 'https://rpc.mainnet.arc.io';
-              const usdcAddr = '0x3600000000000000000000000000000000000000';
-              const callData = '0x70a08231000000000000000000000000' + targetAddress.replace(/^0x/, '');
-              const bRes = await fetch(arcRpc, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_call', params: [{ to: usdcAddr, data: callData }, 'latest'] })
-              });
-              const bData = await bRes.json();
-              if (bData.result) {
-                const newBal = parseInt(bData.result, 16) / 1e6;
-                setBalances(prev => ({ ...prev, USDC: newBal }));
-              }
-            } catch (rpcErr) {
-              console.error('Failed refreshing Arc balance', rpcErr);
-            }
-          }
-
-          addNotification('success', 'Bridge Complete', `USDC has officially arrived on ${targetNet}!`);
-          return true; // Stop polling
-        }
-
-        if (data.status === 'FAILED') {
-          setStep('ERROR');
-          setErrorMessage(data.substatusMessage || 'Bridge transfer failed on relayer.');
-          addNotification('error', 'Bridge Failed', data.substatusMessage || 'Transfer failed.');
-          return true; // Stop polling
-        }
-
-        // Still pending
-        if (data.substatus === 'WAIT_SOURCE_CONFIRMATIONS') {
-          setStep('ATTESTING');
-          setCrossChainStatus(`Waiting for source chain finality (${etaRef.current})...`);
-        } else {
-          setStep('MINTING');
-          setCrossChainStatus(data.substatusMessage || 'Relayer executing mint on destination chain...');
-        }
-
-        return false;
-      } catch (err) {
-        console.error('Status check error:', err);
-        return false;
+        const eth = getProvider() || (typeof window !== 'undefined' ? (window as any).ethereum : null);
+        if (!eth) return;
+        const { kit, adapter } = await loadKit(eth);
+        const estimate: any = await kit.estimateBridge({
+          token: 'USDC',
+          from: { adapter, chain: KIT_CHAINS[fromNet] as any },
+          to: { adapter, chain: KIT_CHAINS[toNet] as any, useForwarder: true },
+          amount: String(Number(v.toFixed(6))),
+          config: { transferSpeed: 'FAST' },
+        } as any);
+        if (cancelled) return;
+        const total = (estimate?.fees || [])
+          .filter((f: any) => f?.token === 'USDC' && f?.amount)
+          .reduce((sum: number, f: any) => sum + Number(f.amount), 0);
+        setFeeText(`Bridge fee about ${total.toFixed(4)} USDC, plus network gas. Usually arrives in under a minute.`);
+      } catch {
+        if (!cancelled) setFeeText('');
       }
-    };
+    }, 800);
+    return () => { cancelled = true; clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [amount, fromNet, toNet, walletConnected]);
 
-    // Immediate first check
-    const done = await check();
-    if (done) return;
-
-    // Poll every 8 seconds
-    pollIntervalRef.current = setInterval(async () => {
-      const isFinished = await check();
-      if (isFinished && pollIntervalRef.current) {
-        clearInterval(pollIntervalRef.current);
-        pollIntervalRef.current = null;
-      }
-    }, 8000);
+  const refreshArcBalance = async (targetAddress: string) => {
+    try {
+      const callData = '0x70a08231000000000000000000000000' + targetAddress.replace(/^0x/, '');
+      const bRes = await fetch('https://rpc.mainnet.arc.io', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_call', params: [{ to: '0x3600000000000000000000000000000000000000', data: callData }, 'latest'] }),
+      });
+      const bData = await bRes.json();
+      if (bData.result) setBalances(prev => ({ ...prev, USDC: parseInt(bData.result, 16) / 1e6 }));
+    } catch (rpcErr) {
+      console.error('Failed refreshing Arc balance', rpcErr);
+    }
   };
 
   const executeBridge = async () => {
@@ -254,7 +236,7 @@ export default function BridgeView() {
       addNotification('error', 'Wallet Not Connected', 'Please connect your wallet to bridge.');
       return;
     }
-    
+
     const val = parseFloat(amount);
     if (isNaN(val) || val <= 0) {
       addNotification('error', 'Invalid Amount', 'Please enter a valid USDC amount to bridge.');
@@ -272,87 +254,96 @@ export default function BridgeView() {
     setSourceTxHash('');
     setDestTxHash('');
     setCrossChainStatus('');
+    setBridgeTrackerUrl('');
+    etaRef.current = 'under a minute';
+    setEtaText('under a minute');
 
     const eth = getProvider() || (typeof window !== 'undefined' ? (window as any).ethereum : null);
     if (!eth) {
-        addNotification('error', 'No Wallet', 'Please install a wallet like Rabby or MetaMask.');
-        setIsBridging(false);
-        setStep('IDLE');
-        return;
+      addNotification('error', 'No Wallet', 'Please install a wallet like Rabby or MetaMask.');
+      setIsBridging(false);
+      setStep('IDLE');
+      return;
     }
 
     try {
-        console.log('[LI.FI] Switching network to', fromNet);
-        await switchNetwork(fromNet);
+      await switchNetwork(fromNet);
 
-        const provider = new ethers.BrowserProvider(eth);
-        const signer = await provider.getSigner();
-        const address = await signer.getAddress();
-        const amountInWei = ethers.parseUnits(val.toString(), 6).toString(); // USDC has 6 decimals
+      const provider = new ethers.BrowserProvider(eth);
+      const signer = await provider.getSigner();
+      const address = await signer.getAddress();
+      const { kit, adapter } = await loadKit(eth);
 
-        const fromChain = NETWORKS[fromNet];
-        const toChain = NETWORKS[toNet];
-
-        console.log('[LI.FI] Fetching quote...');
-        const quoteUrl = `https://li.quest/v1/quote?fromChain=${fromChain.id}&toChain=${toChain.id}&fromToken=${fromChain.usdc}&toToken=${toChain.usdc}&fromAmount=${amountInWei}&fromAddress=${address}`;
-        
-        const quoteRes = await fetch(quoteUrl);
-        const quoteData = await quoteRes.json();
-        
-        if (quoteData.message) {
-            throw new Error(quoteData.message);
-        }
-
-        const txRequest = quoteData.transactionRequest;
-        {
-          const seconds = Number(quoteData.estimate?.executionDuration);
-          const eta = !seconds || isNaN(seconds) ? 'a few minutes' : seconds < 90 ? 'under a minute' : `about ${Math.round(seconds / 60)} minutes`;
-          etaRef.current = eta;
-          setEtaText(eta);
-        }
-        const approvalAddress = quoteData.estimate?.approvalAddress;
-
-        if (approvalAddress) {
-            console.log('[LI.FI] Checking allowance for', approvalAddress);
-            const usdcContract = new ethers.Contract(fromChain.usdc, ['function allowance(address,address) view returns (uint256)', 'function approve(address,uint256)'], signer);
-            const allowance = await usdcContract.allowance(address, approvalAddress);
-            
-            if (allowance < BigInt(amountInWei)) {
-                setStep('APPROVING');
-                console.log('[LI.FI] Approving USDC...');
-                const tx = await usdcContract.approve(approvalAddress, amountInWei);
-                await tx.wait();
-            }
-        }
-
+      // Drive the step list from the kit's own progress events.
+      kit.on('bridge.approve', () => {
         setStep('BURNING');
-        console.log('[LI.FI] Executing route transaction...');
-        
-        const tx = await signer.sendTransaction({
-            to: txRequest.to,
-            data: txRequest.data,
-            value: txRequest.value ? BigInt(txRequest.value) : 0n,
-            gasLimit: txRequest.gasLimit ? BigInt(txRequest.gasLimit) : undefined
-        });
-
-        const srcUrl = `${getExplorerBase(fromNet)}${tx.hash}`;
-        setSourceTxHash(tx.hash);
-        setSourceExplorerUrl(srcUrl);
-
-        console.log('[LI.FI] Waiting for source transaction confirmation...', tx.hash);
-        await tx.wait();
-        
+        setCrossChainStatus('Approved. Confirm the transfer in your wallet.');
+      });
+      kit.on('bridge.burn', (payload: any) => {
+        const hash = payload?.values?.txHash;
+        if (hash) {
+          setSourceTxHash(hash);
+          setSourceExplorerUrl(`${getExplorerBase(fromNet)}${hash}`);
+        }
+        setStep('ATTESTING');
+        setCrossChainStatus('Sent. Waiting for Circle to confirm your transfer (usually 8 to 20 seconds)...');
         addNotification('info', 'Source Tx Confirmed', `Confirmed on ${fromNet}. Cross-chain bridge in progress...`);
+      });
+      kit.on('bridge.fetchAttestation', (payload: any) => {
+        if (payload?.protocol === 'cctp' && payload?.values?.state === 'success') {
+          setStep('MINTING');
+          setCrossChainStatus(`Circle is delivering your USDC to ${toNet}...`);
+        }
+      });
 
-        // Begin live polling for cross-chain settlement (Polymer / Circle CCTP)
-        await pollBridgeStatus(tx.hash, toNet, address);
+      const key = `${fromNet}|${toNet}|${val}`;
+      const pending = retryRef.current && retryRef.current.key === key ? retryRef.current.result : null;
+      const amountStr = String(Number(val.toFixed(6)));
 
-    } catch (err: any) {
-        console.error(err);
+      const result: any = pending
+        ? await kit.retryBridge(pending, { from: adapter, to: adapter })
+        : await kit.bridge({
+            token: 'USDC',
+            from: { adapter, chain: KIT_CHAINS[fromNet] as any },
+            // Circle delivers the USDC, so the destination wallet needs no gas.
+            to: { adapter, chain: KIT_CHAINS[toNet] as any, useForwarder: true },
+            amount: amountStr,
+            config: { transferSpeed: 'FAST' },
+          } as any);
+
+      const burnStep = (result.steps || []).find((st: any) => st.name === 'burn');
+      if (burnStep?.txHash) {
+        setSourceTxHash(burnStep.txHash);
+        setSourceExplorerUrl(`${getExplorerBase(fromNet)}${burnStep.txHash}`);
+      }
+
+      if (result.state === 'success') {
+        retryRef.current = null;
+        const mintStep = (result.steps || []).find((st: any) => st.name === 'mint' || st.name === 'forward');
+        if (mintStep?.txHash) {
+          setDestTxHash(mintStep.txHash);
+          setDestExplorerUrl(`${getExplorerBase(toNet)}${mintStep.txHash}`);
+        }
+        setStep('SUCCESS');
+        setCrossChainStatus('Funds successfully minted and arrived!');
+        if (toNet === 'Arc Mainnet') await refreshArcBalance(address);
+        addNotification('success', 'Bridge Complete', `USDC has officially arrived on ${toNet}!`);
+      } else {
+        // Stopped part-way. Keep the result so the next press resumes from the failed step.
+        retryRef.current = { key, result };
+        const failed = (result.steps || []).find((st: any) => st.state === 'error');
+        const detail = failed ? `The transfer paused at the "${failed.name}" step. ` : '';
         setStep('ERROR');
-        setErrorMessage(err.message || 'Transaction rejected by user.');
-        addNotification('error', 'Bridge Failed', err.message || 'Transaction rejected by user.');
+        setErrorMessage(`${detail}Your funds are safe. Press Bridge again to resume it.`);
+        addNotification('error', 'Bridge Paused', `${detail}Press Bridge again to resume.`);
         setIsBridging(false);
+      }
+    } catch (err: any) {
+      console.error(err);
+      setStep('ERROR');
+      setErrorMessage(err?.message || 'Transaction rejected by user.');
+      addNotification('error', 'Bridge Failed', err?.message || 'Transaction rejected by user.');
+      setIsBridging(false);
     }
   };
 
@@ -525,10 +516,13 @@ export default function BridgeView() {
                 <div className="pt-2 flex flex-col gap-2">
                    <div className="flex justify-center items-center gap-1.5 opacity-60">
                      <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-widest">Powered by</span>
-                     <span className="text-[12px] font-black tracking-wider text-[#3b82f6]">LI.FI + Polymer</span>
+                     <span className="text-[12px] font-black tracking-wider text-[#3b82f6]">Circle App Kit</span>
                      <span className="text-[11px] font-semibold text-slate-400 mx-1">|</span>
-                     <span className="text-[11px] font-bold text-green-500">Circle CCTP</span>
+                     <span className="text-[11px] font-bold text-green-500">CCTP Fast Transfer</span>
                    </div>
+                   {feeText && (
+                     <p className="text-center text-[11px] font-semibold text-slate-500 dark:text-[#8a8a9e] -mt-1 mb-2">{feeText}</p>
+                   )}
                    <button
                      onClick={executeBridge}
                      disabled={!walletConnected || !amount || parseFloat(amount) <= 0}

@@ -216,6 +216,11 @@ function TokenSelector({
   );
 }
 
+// Circle App Kit swaps on Arc support these three tokens. Everything else is routed through the LI.FI aggregator.
+const KIT_SWAP_TOKENS = ['USDC', 'EURC', 'cirBTC'];
+const isKitSwapPair = (a: string, b: string) => a !== b && KIT_SWAP_TOKENS.includes(a) && KIT_SWAP_TOKENS.includes(b);
+const trimAmount = (n: number, decimals: number) => String(Number(n.toFixed(decimals)));
+
 export default function SwapView() {
   const formatTokenAmount = (amount: number) => {
     if (!amount || amount === 0) return '0';
@@ -346,8 +351,32 @@ export default function SwapView() {
         const fromData = getAddrAndDec(fromToken);
         const toData = getAddrAndDec(toToken);
 
-        if (fromData && toData) {
-          const { toWei, formatUnits } = await import('@/lib/swapRouter');
+        // Circle App Kit estimate for the tokens it supports on Arc.
+        let kitQuoted = false;
+        if (isKitSwapPair(fromToken, toToken) && typeof window !== 'undefined' && (window as any).ethereum) {
+          try {
+            const { AppKit } = await import('@circle-fin/app-kit');
+            const { createEthersAdapterFromProvider } = await import('@circle-fin/adapter-ethers-v6');
+            const kit = new AppKit();
+            const adapter = await createEthersAdapterFromProvider({ provider: (window as any).ethereum });
+            const estimate: any = await kit.estimateSwap({
+              from: { adapter, chain: 'Arc' },
+              tokenIn: fromToken,
+              tokenOut: toToken,
+              amountIn: trimAmount(parsed, fromData?.dec ?? 6),
+            } as any);
+            const out = Number(estimate?.estimatedOutput?.amount ?? estimate?.out?.amount);
+            if (out > 0) {
+              setRealReceived(out);
+              kitQuoted = true;
+            }
+          } catch (kitErr) {
+            console.warn('App Kit estimate failed, using LI.FI quote:', kitErr);
+          }
+        }
+
+        if (!kitQuoted && fromData && toData) {
+          const { toWei, fromWei } = await import('@/lib/swapRouter');
           const amountInWei = toWei(parsed, fromData.dec);
           
           const lifiUrl = `https://li.quest/v1/quote?fromChain=5042&toChain=5042&fromToken=${fromData.addr}&toToken=${toData.addr}&fromAmount=${amountInWei.toString()}`;
@@ -355,7 +384,7 @@ export default function SwapView() {
           const data = await res.json();
 
           if (data.estimate?.toAmount) {
-            setRealReceived(Number(formatUnits(data.estimate.toAmount, toData.dec)));
+            setRealReceived(fromWei(BigInt(data.estimate.toAmount), toData.dec));
           } else {
             // Fallback to on-chain pool exchange rate if LI.FI quote fails
             const { getPoolExchangeRate } = await import('@/lib/swapRouter');
@@ -427,7 +456,28 @@ export default function SwapView() {
         const fromData = getAddrAndDec(fromToken);
         const toData = getAddrAndDec(toToken);
 
-        if (fromData && toData) {
+        if (isKitSwapPair(fromToken, toToken)) {
+          // Circle App Kit swap on Arc (USDC, EURC, cirBTC). The kit handles approval, routing and slippage.
+          try {
+            const { AppKit } = await import('@circle-fin/app-kit');
+            const { createEthersAdapterFromProvider } = await import('@circle-fin/adapter-ethers-v6');
+            const kit = new AppKit();
+            const adapter = await createEthersAdapterFromProvider({ provider: eth });
+            const result: any = await kit.swap({
+              from: { adapter, chain: 'Arc' },
+              tokenIn: fromToken,
+              tokenOut: toToken,
+              amountIn: trimAmount(parsed, fromData?.dec ?? 6),
+              config: { slippageBps: Math.max(1, Math.round(parseFloat(slippage) * 100)) },
+            } as any);
+            realTxHash = result?.txHash || null;
+          } catch (kitErr: any) {
+            console.warn('App Kit swap error:', kitErr);
+            addNotification('error', 'Swap Failed', kitErr?.message || 'Transaction rejected or failed.');
+            setIsSwapping(false);
+            return;
+          }
+        } else if (fromData && toData) {
           try {
             const { toWei } = await import('@/lib/swapRouter');
             const amountInWei = toWei(parsed, fromData.dec);
@@ -504,10 +554,7 @@ export default function SwapView() {
           await waitForTransaction(eth, realTxHash);
         }
         
-        // Refresh the actual on-chain balances!
-        refreshOnChainBalances(walletAddress);
-        // Refresh again slightly later in case the RPC node is lagging
-        setTimeout(() => refreshOnChainBalances(walletAddress), 4000);
+        // Balances refresh on their own every few seconds, so nothing more to do here.
       }
     } catch (e) {
       console.warn("Failed to wait for transaction", e);
