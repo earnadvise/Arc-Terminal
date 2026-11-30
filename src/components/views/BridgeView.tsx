@@ -27,6 +27,9 @@ export default function BridgeView() {
   const [bridgeTrackerUrl, setBridgeTrackerUrl] = useState('');
 
   const pollIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  // Real time estimate from the chosen route (LI.FI picks a different bridge per route, so the time varies).
+  const [etaText, setEtaText] = useState('a few minutes');
+  const etaRef = useRef('a few minutes');
 
   // Official USDC contract addresses for mainnets
   const USDC_ADDRESSES: Record<string, string> = {
@@ -161,7 +164,7 @@ export default function BridgeView() {
   // Poll LI.FI & Polymer status until funds actually arrive on destination chain
   const pollBridgeStatus = async (txHash: string, targetNet: string, targetAddress: string) => {
     setStep('ATTESTING');
-    setCrossChainStatus('Waiting for source chain block finality (~15 mins for CCTP)...');
+    setCrossChainStatus(`Waiting for the transfer to finish (${etaRef.current})...`);
     const defaultTracker = `https://lifi-explorer.polymer.zone/transfer/mainnet/${txHash}`;
     setBridgeTrackerUrl(defaultTracker);
 
@@ -219,7 +222,7 @@ export default function BridgeView() {
         // Still pending
         if (data.substatus === 'WAIT_SOURCE_CONFIRMATIONS') {
           setStep('ATTESTING');
-          setCrossChainStatus('Waiting for source chain finality (Circle CCTP ~15–18 mins)...');
+          setCrossChainStatus(`Waiting for source chain finality (${etaRef.current})...`);
         } else {
           setStep('MINTING');
           setCrossChainStatus(data.substatusMessage || 'Relayer executing mint on destination chain...');
@@ -301,6 +304,12 @@ export default function BridgeView() {
         }
 
         const txRequest = quoteData.transactionRequest;
+        {
+          const seconds = Number(quoteData.estimate?.executionDuration);
+          const eta = !seconds || isNaN(seconds) ? 'a few minutes' : seconds < 90 ? 'under a minute' : `about ${Math.round(seconds / 60)} minutes`;
+          etaRef.current = eta;
+          setEtaText(eta);
+        }
         const approvalAddress = quoteData.estimate?.approvalAddress;
 
         if (approvalAddress) {
@@ -577,7 +586,7 @@ export default function BridgeView() {
                       <span>{crossChainStatus || 'Processing cross-chain transfer...'}</span>
                     </div>
                     <p className="text-slate-500 dark:text-slate-400 text-[11px] leading-relaxed">
-                      Source transaction confirmed! Cross-chain CCTP finality takes ~15–18 minutes. You can safely close or browse—your funds are safe and will automatically arrive.
+                      Source transaction confirmed! This route usually takes {etaText}. You can safely close or browse—your funds are safe and will automatically arrive.
                     </p>
 
                     {sourceTxHash && (
