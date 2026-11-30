@@ -2,10 +2,34 @@
 
 import React, { useState } from 'react';
 import { useAppState } from '@/context/useAppState';
+import { useExtendedContext } from '@/lib/extended/ExtendedContext';
+import type { HistoryItem } from '@/utils/mockData';
 import { RefreshCw, Trash2, ArrowRightLeft, ArrowDownRight, ArrowUpRight, TrendingUp, TrendingDown, ExternalLink, History, Download } from 'lucide-react';
 
 export default function HistoryView() {
-  const { history, clearHistory, addNotification } = useAppState();
+  const { history: localHistory, clearHistory, addNotification } = useAppState();
+  const ext = useExtendedContext();
+
+  // Perpetual trades come from the user's Extended account. Older local perp entries (from the previous
+  // trading backend) are hidden so the list never mixes two sources.
+  const isLocalPerp = (item: HistoryItem) =>
+    item.category === 'Perpetuals' || ['LONG', 'SHORT', 'BUY', 'SELL'].includes(item.side);
+  const perpItems: HistoryItem[] = ext.fills.map((f) => ({
+    id: `ext-${f.key}`,
+    time: new Date(f.time).toLocaleString(),
+    timestamp: f.time,
+    pair: f.market.replace(/-USD$/, '-PERP'),
+    side: f.side,
+    type: f.tradeType && f.tradeType !== 'TRADE' ? f.tradeType : f.isTaker ? 'Market' : 'Limit',
+    size: `${f.qty} ${f.market.split('-')[0]}`,
+    price: `$${f.price.toLocaleString(undefined, { maximumFractionDigits: 2 })}`,
+    fee: `$${f.fee.toFixed(4)} USDC`,
+    status: 'FILLED',
+    category: 'Perpetuals',
+  }));
+  const history: HistoryItem[] = [...localHistory.filter((item) => !isLocalPerp(item)), ...perpItems].sort(
+    (a, b) => (b.timestamp ?? 0) - (a.timestamp ?? 0),
+  );
   
   const [activeTab, setActiveTab] = useState<'All' | 'Swap' | 'Perpetuals'>('All');
   const [isRefreshing, setIsRefreshing] = useState(false);

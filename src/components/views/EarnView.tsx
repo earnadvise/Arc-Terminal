@@ -122,12 +122,12 @@ export default function EarnView() {
 
   const handleAction = async () => {
     if (!walletConnected) {
-      addNotification('Wallet Not Connected', 'Please connect your wallet first.', 'warning');
+      addNotification('warning', 'Wallet Not Connected', 'Please connect your wallet first.');
       return;
     }
     
     if (!amount || isNaN(Number(amount)) || Number(amount) <= 0) {
-      addNotification('Invalid Amount', 'Please enter a valid amount greater than zero.', 'warning');
+      addNotification('warning', 'Invalid Amount', 'Please enter a valid amount greater than zero.');
       return;
     }
 
@@ -146,14 +146,14 @@ export default function EarnView() {
           vaultAddress: selectedVault.vaultAddress,
           amount: formattedAmount
         });
-        addNotification('Deposit Successful', `Successfully deposited ${formattedAmount} into ${selectedVault.name}`, 'success', result.txHash);
+        addNotification('success', 'Deposit Successful', `Successfully deposited ${formattedAmount} into ${selectedVault.name}`, result.txHash);
       } else {
         result = await kit.earn.withdraw({
           from: { adapter, chain: "Arc" },
           vaultAddress: selectedVault.vaultAddress,
           amount: formattedAmount
         });
-        addNotification('Withdrawal Successful', `Successfully withdrew ${formattedAmount} from ${selectedVault.name}`, 'success', result.txHash);
+        addNotification('success', 'Withdrawal Successful', `Successfully withdrew ${formattedAmount} from ${selectedVault.name}`, result.txHash);
       }
       
       // Reset & Refresh
@@ -166,12 +166,12 @@ export default function EarnView() {
       try {
         const { isKitError, getErrorMessage } = await import('@circle-fin/app-kit');
         if (isKitError(error)) {
-          addNotification('Earn Error', getErrorMessage(error), 'error');
+          addNotification('error', 'Earn Error', getErrorMessage(error));
         } else {
-          addNotification('Error', error?.message || 'An unknown error occurred.', 'error');
+          addNotification('error', 'Error', error?.message || 'An unknown error occurred.');
         }
       } catch(e) {
-        addNotification('Error', error?.message || 'An unknown error occurred.', 'error');
+        addNotification('error', 'Error', error?.message || 'An unknown error occurred.');
       }
     } finally {
       setProcessing(false);

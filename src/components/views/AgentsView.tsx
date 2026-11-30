@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { useAppState } from '@/context/useAppState';
+import { useExtendedContext } from '@/lib/extended/ExtendedContext';
 import {
   Bot, User, Send, Sparkles, Wallet, Shield, CheckCircle2,
   AlertTriangle, RefreshCw, Cpu, MessageSquare, Clipboard, HelpCircle, Trash2, ArrowRight, Coins
@@ -35,10 +36,12 @@ export default function AgentsView() {
     walletConnected,
     walletAddress,
     balances,
-    positions,
     markets,
     addNotification
   } = useAppState();
+
+  // Perpetual positions come from the user's Extended account.
+  const positions = useExtendedContext().positions;
 
 
   const [messages, setMessages] = useState<Message[]>([
@@ -113,15 +116,8 @@ export default function AgentsView() {
       let txValue: string = '0x0';
       
       if (!lifiRes.ok || !lifiData.transactionRequest) {
-          console.warn('LI.FI rejected quote. Falling back to local Arc Router.');
-          
-          // FALLBACK: Execute direct Swap
-          const currentPoolRate = await getPoolExchangeRate(eth, chatSwapFromToken, chatSwapToToken);
-          const minOutput = calculateMinOutput(parsed, tokenIn.decimals, tokenOut.decimals, 0.5, currentPoolRate || 1.0);
-          const poolFee = getPoolFee(chatSwapFromToken, chatSwapToToken);
-          
-          txBytesToExecute = encodeExactInputSingle(tokenIn.address, tokenOut.address, poolFee, amountInWei, minOutput);
-          targetRouter = SWAP_ROUTER_ADDRESS;
+          // No live route. The old Arc Terminal router has no code on Arc Mainnet, so we no longer fall back to it.
+          throw new Error(lifiData?.message || 'No swap route is available for this pair right now. Try a smaller amount or a different pair.');
       } else {
           // SUCCESS: Use LI.FI route
           txBytesToExecute = lifiData.transactionRequest.data;

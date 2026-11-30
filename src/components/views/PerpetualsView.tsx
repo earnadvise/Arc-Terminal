@@ -5,7 +5,7 @@ import { useAppState } from '@/context/useAppState';
 import { toPng } from 'html-to-image';
 import TradingViewChart from './TradingViewChart';
 import { Search, Scale, CircleAlert, ShieldCheck, Loader2 } from 'lucide-react';
-import { useExtended } from '@/lib/extended/useExtended';
+import { useExtendedContext } from '@/lib/extended/ExtendedContext';
 import type { DepositQuote } from '@/lib/extended/funding';
 import { orderCostPerUnit } from '@/lib/extended/config';
 export default function PerpetualsView() {
@@ -28,7 +28,7 @@ export default function PerpetualsView() {
   } = useAppState();
 
   // Trading runs on Extended: balance, positions and orders come from the user's own Extended account.
-  const ext = useExtended(walletAddress);
+  const ext = useExtendedContext();
   // Extended sets a maximum leverage per market. Match it, and keep the chosen leverage within it.
   const maxLev = Math.max(1, ext.maxLeverage[activePair.symbol] ?? 20);
   const leveragePresets = [1, 2, 5, 10, 20, 25, 50, 100].filter((x) => x < maxLev).concat(maxLev);

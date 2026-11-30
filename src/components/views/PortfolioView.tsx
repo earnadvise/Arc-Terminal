@@ -3,17 +3,20 @@
 import React from 'react';
 import { useAppState } from '@/context/useAppState';
 import { useUnifiedBalance } from '@/lib/circle-unified-balance-kit';
-import { useHyperliquid } from '@/lib/hyperliquid-kit';
+import { useExtendedContext } from '@/lib/extended/ExtendedContext';
 import { Wallet, Info, Coins, ShieldAlert, Activity } from 'lucide-react';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
 
 export default function PortfolioView() {
   const {
     balances,
-    positions,
-    closePosition,
-    walletConnected
+    walletConnected,
+    addNotification
   } = useAppState();
+
+  // Perpetual positions and trading balance live on Extended.
+  const ext = useExtendedContext();
+  const positions = ext.positions;
 
   const { balances: unifiedBalances, crossChainDetails } = useUnifiedBalance();
 
@@ -71,6 +74,9 @@ export default function PortfolioView() {
   const assetDetails = [
     { name: 'USD Coin (Arc)', symbol: 'USDC', amount: balances.USDC, price: 1.0, value: balances.USDC, color: '#8b5cf6' },
     ...unifiedAssets,
+    ...(ext.hasSession
+      ? [{ name: 'Extended account (perps)', symbol: 'USDC', amount: ext.balance.equity - ext.balance.unrealisedPnl, price: 1.0, value: ext.balance.equity - ext.balance.unrealisedPnl, color: '#e5c07b' }]
+      : []),
     { name: 'Euro Coin',  symbol: 'EURC', amount: balances.EURC, price: eurcPrice, value: balances.EURC * eurcPrice, color: '#3b82f6' },
     { name: 'Tether USD', symbol: 'USDT', amount: balances.USDT, price: 1.0,       value: balances.USDT,            color: '#10b981' },
   ];
@@ -84,7 +90,7 @@ export default function PortfolioView() {
   // Total equity = Collateral Value + Unrealized PnL + Earn Balance
   const collateralValue = assetDetails.reduce((acc, asset) => acc + asset.value, 0);
   const totalBalance = collateralValue + unrealizedPnL + totalEarnBalance;
-  const availableMargin = Math.max(0, collateralValue - totalMarginLocked);
+  const availableMargin = ext.hasSession ? ext.balance.available : 0;
   const marginUsagePercent = collateralValue > 0 ? Math.min(100, (totalMarginLocked / collateralValue) * 100) : 0;
 
   return (
@@ -353,7 +359,10 @@ export default function PortfolioView() {
                     </td>
                     <td className="text-right">
                       <button
-                        onClick={() => closePosition(pos.id)}
+                        onClick={async () => {
+                          const res = await ext.closePosition(pos.id);
+                          addNotification(res.success ? 'success' : 'error', res.success ? 'Position closed' : 'Close failed', res.message);
+                        }}
                         className="px-2.5 py-1 text-[10px] font-bold text-[#ef4444] hover:bg-[#ef4444]/10 border border-[#ef4444]/20 hover:border-[#ef4444] rounded transition-colors"
                       >
                         Market Close
