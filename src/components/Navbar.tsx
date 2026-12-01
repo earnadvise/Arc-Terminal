@@ -5,7 +5,7 @@ import { useAppState, AppTab } from '@/context/useAppState';
 import {
   Wallet, Coins, ChevronDown, LogOut, ShieldAlert,
   Home as HomeIcon, Activity, Compass, History as HistIcon,
-  ArrowLeftRight, Network, Vault as VaultIcon, Bot, Link as LinkIcon, DollarSign
+  ArrowLeftRight, Network, Vault as VaultIcon, Bot, Link as LinkIcon, DollarSign, Gift
 , Sun, Moon } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -27,6 +27,7 @@ export default function Navbar() {
     { id: 'Swap',       label: 'Swap',       icon: <ArrowLeftRight size={15} /> },
     { id: 'Bridge',     label: 'Bridge',     icon: <Network size={15} /> },
     { id: 'Portfolio',  label: 'Portfolio',  icon: <Compass size={15} /> },
+    { id: 'Refer',      label: 'Refer',      icon: <Gift size={15} /> },
   ];
 
   const moreNavItems: { id: AppTab; label: string; icon: React.ReactNode }[] = [
