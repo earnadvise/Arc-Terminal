@@ -61,7 +61,7 @@ export default function PerpetualsView() {
   const isProcessing = ext.busy;
 
   const [searchTerm, setSearchTerm] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState<'All' | 'Crypto' | 'Commodities' | 'Forex'>('All');
+  const [categoryFilter, setCategoryFilter] = useState<'All' | 'Crypto' | 'Stocks' | 'Commodities' | 'Forex'>('All');
   const [orderType, setOrderType] = useState<'Market' | 'Limit' | 'Stop' | 'Trailing' | 'OCO'>('Market');
   
   const [tradeSide, setTradeSide] = useState<'LONG' | 'SHORT'>('LONG');
@@ -258,7 +258,7 @@ export default function PerpetualsView() {
                     />
                   </div>
                   <div className="flex gap-1 mt-2">
-                    {(['All', 'Crypto', 'Commodities', 'Forex'] as const).map(cat => (
+                    {(['All', 'Crypto', 'Stocks', 'Commodities', 'Forex'] as const).map(cat => (
                       <button
                         key={cat}
                         onClick={() => setCategoryFilter(cat)}

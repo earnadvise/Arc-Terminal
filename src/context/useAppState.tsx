@@ -88,7 +88,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
 
   const [activeTab, setActiveTab] = useState<AppTab>('Home');
-  const [markets, setMarkets] = useState<Market[]>(initialMarkets);
+  // Start with one empty placeholder. The real list is Extended's markets, loaded from /api/prices in a moment.
+  const [markets, setMarkets] = useState<Market[]>(() =>
+    initialMarkets.filter(m => m.symbol === 'BTC-PERP').map(m => ({ ...m, lastPrice: 0, prevPrice: 0, change24h: 0, volume24h: 0, openInterest: 0, fundingRate: 0, high24h: 0, low24h: 0 })),
+  );
   const [activePairSymbol, setActivePairSymbol] = useState<string>('BTC-PERP');
   const [timeframe, setTimeframe] = useState<string>('1h');
   const [leverageState, setLeverageState] = useState<number>(10);
@@ -216,12 +219,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       try {
         const res = await fetch('/api/prices', { cache: 'no-store' });
         if (!res.ok) return; // keep the last real prices; never invent one
-        const apiData: Record<string, any> = await res.json();
-        // Only list markets that have a real price now. Markets with no live price (for example ones Extended does not offer) are hidden instead of showing an old number.
+        const data: { markets?: Market[] } = await res.json();
+        const rows = data.markets;
+        if (!Array.isArray(rows) || rows.length === 0) return;
+        // The list is exactly Extended's markets. Keep the previous price as prevPrice so price flashes still work.
         setMarkets(prev => {
-          const live = prev.filter(m => apiData[m.symbol]);
-          if (live.length === 0) return prev;
-          return live.map(m => { const d = apiData[m.symbol]; return { ...m, lastPrice: d.lastPrice, change24h: d.change24h, high24h: d.high24h || m.high24h, low24h: d.low24h || m.low24h, volume24h: d.volume24h }; });
+          const before = new Map(prev.map(m => [m.symbol, m.lastPrice]));
+          return rows.map(m => ({ ...m, prevPrice: before.get(m.symbol) ?? m.lastPrice }));
         });
         setCandleData(prev => prev.length === 0 ? prev : [...prev]);
       } catch {
