@@ -707,8 +707,10 @@ export function useExtended(walletAddress: string) {
     [connect, refresh],
   );
 
+  const getApiKey = useCallback(() => stored.current?.apiKey ?? null, []);
+
   return {
-    status, hasSession, busy, progress, maxLeverage, previewQuote, balance, positions, openOrders, fills, closedPositions, historyLoaded, refreshHistory,
+    status, hasSession, getApiKey, busy, progress, maxLeverage, previewQuote, balance, positions, openOrders, fills, closedPositions, historyLoaded, refreshHistory,
     connect, refresh, placeOrder, closePosition, setPositionExits, cancelOrder, quoteDeposit, deposit, quoteWithdraw, withdraw,
   };
 }

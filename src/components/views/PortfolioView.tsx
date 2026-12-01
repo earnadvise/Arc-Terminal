@@ -4,6 +4,7 @@ import React from 'react';
 import { useAppState } from '@/context/useAppState';
 import { useUnifiedBalance } from '@/lib/circle-unified-balance-kit';
 import { useExtendedContext } from '@/lib/extended/ExtendedContext';
+import BuilderRewards from './BuilderRewards';
 import { Wallet, Info, Coins, ShieldAlert, Activity } from 'lucide-react';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
 
@@ -95,7 +96,10 @@ export default function PortfolioView() {
 
   return (
     <main className="w-full flex-1 max-w-[1600px] mx-auto p-4 lg:p-6 space-y-6 select-none animate-fadeIn">
-      
+
+      {/* Only shows for the builder account */}
+      <BuilderRewards />
+
       {/* 1. PORTFOLIO METRICS CARDS */}
       <section className="grid grid-cols-2 lg:grid-cols-5 gap-4">
         {[

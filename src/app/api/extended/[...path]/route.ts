@@ -10,7 +10,7 @@ export const runtime = 'nodejs';
 
 const EXTENDED_API = 'https://api.starknet.extended.exchange';
 
-const ALLOWED_PREFIXES = ['api/v1/info/', 'api/v1/user/'];
+const ALLOWED_PREFIXES = ['api/v1/info/', 'api/v1/user/', 'api/v1/builder/'];
 const ALLOWED_EXACT = ['auth/onboard'];
 
 const FORWARDED_HEADERS = [
