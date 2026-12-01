@@ -10,7 +10,6 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ARC_TOKENS,
-  SWAP_ROUTER_ADDRESS,
   getPoolFee,
   isRealSwapSupported,
   checkAllowance,
