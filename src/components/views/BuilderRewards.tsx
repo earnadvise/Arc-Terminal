@@ -5,6 +5,16 @@ import { RefreshCw, Coins, Users, BarChart3 } from 'lucide-react';
 import { useExtendedContext } from '@/lib/extended/ExtendedContext';
 import { fetchBuilderStats, type BuilderStats } from '@/lib/extended/builder';
 
+interface PayoutStatus {
+  mode: 'dry-run' | 'live' | 'paused';
+  payoutWallet: string | null;
+  balanceUsdc: number | null;
+  owedUsdc: number;
+  referrers: number;
+  lastRun: { at: number; mode: string; credited: number; rewardUsdc: number; paid: number } | null;
+  missing: string[];
+}
+
 const usd = (n: number, d = 2) =>
   `$${n.toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d })}`;
 
@@ -16,6 +26,7 @@ export default function BuilderRewards() {
   const ext = useExtendedContext();
   const [stats, setStats] = useState<BuilderStats | null>(null);
   const [loading, setLoading] = useState(false);
+  const [payout, setPayout] = useState<PayoutStatus | null>(null);
 
   const load = useCallback(async () => {
     const apiKey = ext.getApiKey();
@@ -23,6 +34,9 @@ export default function BuilderRewards() {
     setLoading(true);
     try {
       setStats(await fetchBuilderStats(apiKey));
+      const res = await fetch('/api/referral/admin', { headers: { 'X-Api-Key': apiKey }, cache: 'no-store' }).catch(() => null);
+      const data = res && res.ok ? await res.json().catch(() => null) : null;
+      setPayout(data?.status === 'ok' ? (data as PayoutStatus) : null);
     } finally {
       setLoading(false);
     }
@@ -110,6 +124,54 @@ export default function BuilderRewards() {
         </div>
       ) : (
         <p className="text-sm text-slate-500 dark:text-[#8a8a9e]">No daily activity yet.</p>
+      )}
+
+      {payout && (
+        <div className="mt-6 rounded-2xl border border-slate-200 dark:border-[#1f1f2e] p-4">
+          <div className="flex items-center justify-between gap-3 mb-3">
+            <h4 className="text-sm font-bold text-slate-900 dark:text-white">Referral payouts</h4>
+            <span
+              className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide ${
+                payout.mode === 'live'
+                  ? 'bg-emerald-500/15 text-emerald-500'
+                  : payout.mode === 'paused'
+                    ? 'bg-red-500/15 text-red-500'
+                    : 'bg-[#e5c07b]/15 text-[#e5c07b]'
+              }`}
+            >
+              {payout.mode === 'dry-run' ? 'Dry run (nothing is sent)' : payout.mode}
+            </span>
+          </div>
+          <dl className="grid grid-cols-2 gap-3 text-xs">
+            <div>
+              <dt className="text-slate-500 dark:text-[#8a8a9e]">Payout wallet balance</dt>
+              <dd className="number-mono text-sm font-bold text-slate-900 dark:text-white">
+                {payout.balanceUsdc == null ? 'Unavailable' : usd(payout.balanceUsdc)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-slate-500 dark:text-[#8a8a9e]">Owed to referrers</dt>
+              <dd className="number-mono text-sm font-bold text-slate-900 dark:text-white">{usd(payout.owedUsdc, 4)}</dd>
+            </div>
+            <div className="col-span-2 min-w-0">
+              <dt className="text-slate-500 dark:text-[#8a8a9e]">Payout wallet (send USDC on Arc to top up)</dt>
+              <dd className="number-mono break-all text-slate-700 dark:text-slate-200">{payout.payoutWallet ?? 'Not set'}</dd>
+            </div>
+            <div className="col-span-2 text-slate-500 dark:text-[#8a8a9e]">
+              {payout.lastRun
+                ? `Last daily run ${new Date(payout.lastRun.at).toLocaleString()}: ${payout.lastRun.credited} trades counted, ${payout.lastRun.paid} payouts.`
+                : 'The daily job has not run yet.'}
+            </div>
+          </dl>
+          {payout.missing.length > 0 && (
+            <p className="mt-3 text-xs text-red-500">Missing in Vercel: {payout.missing.join(', ')}</p>
+          )}
+          {payout.balanceUsdc != null && payout.balanceUsdc < payout.owedUsdc && (
+            <p className="mt-3 text-xs text-[#e5c07b]">
+              The payout wallet holds less than what is owed. Send at least {usd(payout.owedUsdc - payout.balanceUsdc, 2)} USDC on Arc to it.
+            </p>
+          )}
+        </div>
       )}
     </section>
   );
