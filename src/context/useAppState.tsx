@@ -211,81 +211,25 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   }, [walletConnected, walletAddress]);
 
   useEffect(() => {
+    // Prices come from our own /api/prices, which reads Extended (where orders are filled) and is cached for a couple of seconds.
     const fetchPrices = async () => {
       try {
-        const hlRes = await fetch('https://api.hyperliquid.xyz/info', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: "metaAndAssetCtxs" }) }).catch(() => null);
-        let apiData: Record<string, any> = {};
-        if (hlRes && hlRes.ok) {
-          const data = await hlRes.json();
-          const meta = data[0]; const ctxs = data[1];
-          meta.universe.forEach((coin: any, index: number) => {
-            const symbol = coin.name + '-PERP'; const ctx = ctxs[index];
-            if (ctx) {
-              const markPx = parseFloat(ctx.markPx); const prevDayPx = parseFloat(ctx.prevDayPx);
-              const change24h = prevDayPx > 0 ? ((markPx - prevDayPx) / prevDayPx) * 100 : 0;
-              apiData[symbol] = { lastPrice: markPx, change24h: Number(change24h.toFixed(2)), high24h: 0, low24h: 0, volume24h: Math.round(parseFloat(ctx.dayNtlVlm)) };
-            }
-          });
-          if (apiData['BTC-PERP']) apiData['ARC-PERP'] = { ...apiData['BTC-PERP'] };
-        } else {
-          const res = await fetch('/api/prices');
-          if (!res.ok) throw new Error('API request failed');
-          apiData = await res.json();
-        }
-        setMarkets(prev => prev.map(m => { const d = apiData[m.symbol]; if (!d) return m; return { ...m, lastPrice: d.lastPrice, change24h: d.change24h, high24h: d.high24h, low24h: d.low24h, volume24h: d.volume24h }; }));
-        setPositions(prevPos => prevPos.map(pos => { const d = apiData[pos.symbol]; if (!d) return pos; const diff = pos.side === 'LONG' ? (d.lastPrice - pos.entryPrice) : (pos.entryPrice - d.lastPrice); return { ...pos, markPrice: d.lastPrice, unrealizedPnl: Number((diff * pos.size).toFixed(2)) }; }));
-        setOpenOrders(prevOrders => {
-          const executed: any[] = []; const remaining: typeof prevOrders = [];
-          prevOrders.forEach(order => {
-            const m = apiData[order.symbol]; if (!m) { remaining.push(order); return; }
-            const px = m.lastPrice; let exec = false; let tpsl = false;
-            if (order.type === 'LIMIT') { if (order.side === 'BUY' && px <= order.price) exec = true; if (order.side === 'SELL' && px >= order.price) exec = true; }
-            else if (order.type === 'STOP') { if (order.side === 'BUY' && px >= order.price) exec = true; if (order.side === 'SELL' && px <= order.price) exec = true; }
-            else if (order.type === 'TPSL') {
-              if (order.tpPrice && order.side === 'BUY' && px <= order.tpPrice) { exec = true; tpsl = true; }
-              if (order.slPrice && order.side === 'BUY' && px >= order.slPrice) { exec = true; tpsl = true; }
-              if (order.tpPrice && order.side === 'SELL' && px >= order.tpPrice) { exec = true; tpsl = true; }
-              if (order.slPrice && order.side === 'SELL' && px <= order.slPrice) { exec = true; tpsl = true; }
-            }
-            if (exec) executed.push({ ...order, isTpSlTrigger: tpsl }); else remaining.push(order);
-          });
-          if (executed.length > 0) {
-            setPositions(prevPos => {
-              let newPos = [...prevPos];
-              executed.forEach(order => {
-                if (order.isTpSlTrigger) { newPos = newPos.filter(p => p.symbol !== order.symbol); }
-                else {
-                  const mkt = apiData[order.symbol]; const mp = mkt ? mkt.lastPrice : order.price;
-                  const side = order.side === 'BUY' ? 'LONG' : 'SHORT';
-                  const margin = (order.amount * order.price) / order.leverage;
-                  const idx = newPos.findIndex(p => p.symbol === order.symbol && p.side === side);
-                  if (idx !== -1) {
-                    const ep = newPos[idx]; const ns = ep.size + order.amount; const nm = ep.margin + margin;
-                    const ne = ((ep.size * ep.entryPrice) + (order.amount * order.price)) / ns;
-                    const nl = (ns * ne) / nm; const buf = ep.marginMode === 'ISOLATED' ? 0.95 : 0.98;
-                    const lq = side === 'LONG' ? ne * (1 - (1/nl)*buf) : ne * (1 + (1/nl)*buf);
-                    newPos[idx] = { ...ep, size: Number(ns.toFixed(6)), margin: Number(nm.toFixed(2)), entryPrice: Number(ne.toFixed(2)), markPrice: mp, leverage: Number(nl.toFixed(2)), liqPrice: Number(lq.toFixed(2)) };
-                  } else {
-                    const buf = order.marginMode === 'ISOLATED' ? 0.95 : 0.98;
-                    const lq = side === 'LONG' ? order.price*(1-(1/order.leverage)*buf) : order.price*(1+(1/order.leverage)*buf);
-                    newPos.unshift({ id: 'pos-'+Math.random().toString(36).substring(7), symbol: order.symbol, side, size: order.amount, entryPrice: order.price, markPrice: mp, liqPrice: Number(lq.toFixed(2)), margin: Number(margin.toFixed(2)), leverage: order.leverage, marginMode: order.marginMode, unrealizedPnl: 0 });
-                  }
-                }
-              });
-              return newPos;
-            });
-          }
-          return remaining;
+        const res = await fetch('/api/prices', { cache: 'no-store' });
+        if (!res.ok) return; // keep the last real prices; never invent one
+        const apiData: Record<string, any> = await res.json();
+        // Only list markets that have a real price now. Markets with no live price (for example ones Extended does not offer) are hidden instead of showing an old number.
+        setMarkets(prev => {
+          const live = prev.filter(m => apiData[m.symbol]);
+          if (live.length === 0) return prev;
+          return live.map(m => { const d = apiData[m.symbol]; return { ...m, lastPrice: d.lastPrice, change24h: d.change24h, high24h: d.high24h || m.high24h, low24h: d.low24h || m.low24h, volume24h: d.volume24h }; });
         });
+        setCandleData(prev => prev.length === 0 ? prev : [...prev]);
       } catch {
-        let fp: Record<string, number> = {};
-        setMarkets(prev => prev.map(m => { const c = (Math.random()-0.49)*0.0015; const p = Number((m.lastPrice+(m.lastPrice*c)).toFixed(4)); fp[m.symbol]=p; return {...m,lastPrice:p}; }));
-        setPositions(prev => prev.map(p => { const np = fp[p.symbol]; if (!np) return p; const d = p.side==='LONG'?(np-p.entryPrice):(p.entryPrice-np); return {...p,markPrice:np,unrealizedPnl:Number((d*p.size).toFixed(2))}; }));
+        /* offline or blocked: leave the prices as they are */
       }
-      setCandleData(prev => prev.length === 0 ? prev : [...prev]);
     };
     fetchPrices();
-    const interval = setInterval(fetchPrices, 1000);
+    const interval = setInterval(fetchPrices, 2000);
     return () => clearInterval(interval);
   }, [activePairSymbol]);
 

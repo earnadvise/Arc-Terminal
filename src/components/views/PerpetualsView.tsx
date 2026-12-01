@@ -136,6 +136,10 @@ export default function PerpetualsView() {
       addNotification('warning', 'Order type', `${orderType} orders are not available yet. Use Market or Limit.`);
       return;
     }
+    if (Object.keys(ext.maxLeverage).length > 0 && !(activePair.symbol in ext.maxLeverage)) {
+      addNotification('error', 'Market', `${activePair.symbol.replace('-PERP', '')} is not available to trade on Extended yet.`);
+      return;
+    }
     if (parsedSize <= 0) { addNotification('error', 'Order', 'Enter a size.'); return; }
     const tp = exitsOpen && entryTp ? parseFloat(entryTp) : undefined;
     const sl = exitsOpen && entrySl ? parseFloat(entrySl) : undefined;
