@@ -1,22 +1,46 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useAppState } from '@/context/useAppState';
 import {
   Sparkles, ShieldCheck, Zap, ArrowRight, TrendingUp, TrendingDown,
   ArrowLeftRight, Coins, Lock, Wallet, Bot, Layers
 } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 
 const WATCHLIST = ['BTC', 'ETH', 'SOL', 'XRP', 'DOGE'];
+const TICKER = ['BTC', 'ETH', 'SOL', 'XRP', 'DOGE', 'BNB', 'LINK', 'AVAX', 'ARB', 'SUI', 'AAVE', 'LTC'];
 
 const formatPrice = (n: number) =>
   n >= 100
     ? n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
     : n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 
+// Flashes green or red for a moment whenever the real price ticks.
+function LivePrice({ value }: { value: number }) {
+  const prev = useRef(value);
+  const [dir, setDir] = useState<'up' | 'down' | null>(null);
+  useEffect(() => {
+    if (value === prev.current) return;
+    setDir(value > prev.current ? 'up' : 'down');
+    prev.current = value;
+    const t = setTimeout(() => setDir(null), 700);
+    return () => clearTimeout(t);
+  }, [value]);
+  return (
+    <span className={`transition-colors duration-500 ${dir === 'up' ? 'text-[#10b981]' : dir === 'down' ? 'text-red-500' : ''}`}>
+      ${formatPrice(value)}
+    </span>
+  );
+}
+
 export default function LandingView() {
   const { setActiveTab, markets, setActivePairBySymbol } = useAppState();
+  const reduceMotion = useReducedMotion();
+
+  const tickerItems = TICKER
+    .map(base => markets?.find(m => m.symbol.split('-')[0] === base))
+    .filter((m): m is NonNullable<typeof m> => !!m && m.lastPrice > 0);
 
   const watch = WATCHLIST
     .map(base => markets?.find(m => m.symbol.split('-')[0] === base))
@@ -107,12 +131,20 @@ export default function LandingView() {
             </div>
 
             <h1 className="text-5xl sm:text-6xl lg:text-7xl font-black text-slate-900 dark:text-white tracking-tight leading-[1.04] text-balance">
-              Your USDC terminal <br className="hidden sm:block" />
-              on <span className="bg-gradient-to-r from-[#3b82f6] to-[#8b5cf6] bg-clip-text text-transparent">Arc</span>
+              Trade perps on{' '}
+              <motion.span
+                animate={reduceMotion ? undefined : { backgroundPosition: ['0% 50%', '100% 50%', '0% 50%'] }}
+                transition={{ duration: 7, repeat: Infinity, ease: 'linear' }}
+                className="bg-gradient-to-r from-[#3b82f6] via-[#8b5cf6] to-[#e5c07b] bg-[length:200%_auto] bg-clip-text text-transparent"
+              >
+                Arc
+              </motion.span>
+              .<br className="hidden sm:block" />
+              Settle in USDC.
             </h1>
 
             <p className="text-slate-500 dark:text-[#8a8a9e] text-lg sm:text-xl max-w-2xl mx-auto lg:mx-0 leading-relaxed text-pretty">
-              Trade perpetuals, swap, bridge and earn in one place. USDC pays the gas, your wallet signs everything, and your funds stay yours.
+              Trade perpetuals, swap, bridge and earn with USDC. USDC pays the gas, your wallet signs everything, and your funds stay yours.
             </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 pt-2">
@@ -148,7 +180,8 @@ export default function LandingView() {
             transition={{ duration: 0.8, delay: 0.2, ease: 'easeOut' }}
             className="lg:col-span-5 w-full"
           >
-            <div className="relative bg-white/70 dark:bg-[#13131a]/80 backdrop-blur-xl border border-slate-200 dark:border-white/10 rounded-[28px] p-6 shadow-[0_20px_50px_rgba(0,0,0,0.08)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.5)]">
+            <div className="rounded-[29px] p-[1px] bg-gradient-to-br from-[#8b5cf6]/60 via-transparent to-[#e5c07b]/60">
+            <div className="relative bg-white dark:bg-[#13131a] backdrop-blur-xl rounded-[28px] p-6 shadow-[0_20px_50px_rgba(0,0,0,0.08)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.5)]">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-sm font-bold uppercase tracking-widest text-slate-500 dark:text-[#8a8a9e]">Live markets</h3>
                 <span className="flex items-center gap-1.5 text-[11px] font-bold text-[#10b981]">
@@ -183,7 +216,7 @@ export default function LandingView() {
                         </div>
                       </div>
                       <div className="text-right">
-                        <p className="font-bold text-slate-900 dark:text-white number-mono tabular-nums">${formatPrice(m.lastPrice)}</p>
+                        <p className="font-bold text-slate-900 dark:text-white number-mono tabular-nums"><LivePrice value={m.lastPrice} /></p>
                         <p className={`text-xs font-bold number-mono tabular-nums flex items-center justify-end gap-1 ${up ? 'text-[#10b981]' : 'text-red-500'}`}>
                           {up ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
                           {up ? '+' : ''}{m.change24h.toFixed(2)}%
@@ -201,9 +234,42 @@ export default function LandingView() {
                 Open the trading terminal
                 <ArrowRight size={16} />
               </button>
+              <p className="mt-3 text-center text-[11px] text-slate-400 dark:text-[#6b6b80]">Reference prices, refreshed every second. Orders fill at the exchange price.</p>
+            </div>
             </div>
           </motion.div>
         </section>
+
+        {/* LIVE TICKER, real prices only */}
+        {tickerItems.length > 0 && (
+          <section
+            aria-label="Live prices"
+            className="mt-12 overflow-hidden rounded-2xl border border-slate-100 dark:border-[#1f1f2e] bg-slate-50/70 dark:bg-[#0f0f14] [mask-image:linear-gradient(to_right,transparent,#000_8%,#000_92%,transparent)]"
+          >
+            <motion.div
+              className="flex w-max gap-10 py-3 pr-10"
+              animate={reduceMotion ? undefined : { x: ['0%', '-50%'] }}
+              transition={{ duration: 45, repeat: Infinity, ease: 'linear' }}
+            >
+              {[...tickerItems, ...tickerItems].map((m, i) => {
+                const up = m.change24h >= 0;
+                return (
+                  <button
+                    key={`${m.symbol}-${i}`}
+                    onClick={() => { setActivePairBySymbol(m.symbol); setActiveTab('Perpetuals'); }}
+                    className="flex items-center gap-2 text-sm whitespace-nowrap"
+                  >
+                    <span className="font-bold text-slate-900 dark:text-white">{m.symbol.split('-')[0]}</span>
+                    <span className="number-mono tabular-nums text-slate-600 dark:text-slate-300">${formatPrice(m.lastPrice)}</span>
+                    <span className={`number-mono tabular-nums text-xs font-bold ${up ? 'text-[#10b981]' : 'text-red-500'}`}>
+                      {up ? '+' : ''}{m.change24h.toFixed(2)}%
+                    </span>
+                  </button>
+                );
+              })}
+            </motion.div>
+          </section>
+        )}
 
         {/* TRUST STRIP */}
         <motion.section
@@ -241,17 +307,18 @@ export default function LandingView() {
                 viewport={{ once: true, margin: '-40px' }}
                 transition={{ duration: 0.45, delay: (i % 3) * 0.08 }}
                 whileHover={{ y: -4 }}
-                className="group text-left p-6 bg-white dark:bg-[#13131a] border border-slate-200 dark:border-[#1f1f2e] rounded-3xl hover:border-[#8b5cf6]/50 transition-colors shadow-sm"
+                className="group relative overflow-hidden text-left p-6 bg-white dark:bg-[#13131a] border border-slate-200 dark:border-[#1f1f2e] rounded-3xl hover:border-[#8b5cf6]/50 transition-colors shadow-sm"
               >
-                <div className="flex items-start justify-between mb-5">
+                <div className="pointer-events-none absolute -top-16 -right-16 h-40 w-40 rounded-full bg-[#8b5cf6]/0 group-hover:bg-[#8b5cf6]/20 blur-3xl transition-colors duration-500" />
+                <div className="relative flex items-start justify-between mb-5">
                   <div className="w-12 h-12 rounded-2xl bg-slate-50 dark:bg-[#0c0c10] border border-slate-100 dark:border-[#1f1f2e] flex items-center justify-center">
                     {p.icon}
                   </div>
                   <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-[#6b6b80] px-2.5 py-1 rounded-full border border-slate-200 dark:border-[#1f1f2e]">{p.tag}</span>
                 </div>
-                <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">{p.title}</h3>
-                <p className="text-sm text-slate-500 dark:text-[#8a8a9e] leading-relaxed text-pretty">{p.desc}</p>
-                <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-bold text-[#8b5cf6] group-hover:gap-2.5 transition-all">
+                <h3 className="relative text-lg font-bold text-slate-900 dark:text-white mb-2">{p.title}</h3>
+                <p className="relative text-sm text-slate-500 dark:text-[#8a8a9e] leading-relaxed text-pretty">{p.desc}</p>
+                <span className="relative mt-4 inline-flex items-center gap-1.5 text-sm font-bold text-[#8b5cf6] group-hover:gap-2.5 transition-all">
                   Open {p.title}
                   <ArrowRight size={15} />
                 </span>
