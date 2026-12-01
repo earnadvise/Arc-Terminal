@@ -31,6 +31,15 @@ export async function GET(req: Request) {
       paused: payoutsPaused(),
       sender: live && privateKey ? createArcSender(privateKey) : undefined,
     });
+    if (result.ok) {
+      await getStore().set('ref:lastrun', {
+        at: Date.now(),
+        mode: result.payouts.mode,
+        credited: result.accrual.credited,
+        rewardUsdc: result.accrual.rewardUsdc,
+        paid: result.payouts.paid.length,
+      });
+    }
     return json({ status: result.ok ? 'ok' : 'error', ...result });
   } catch (e) {
     return fail(e);
