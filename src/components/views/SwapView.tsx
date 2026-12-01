@@ -12,7 +12,6 @@ import { createEthersAdapterFromProvider } from '@circle-fin/adapter-ethers-v6';
 
 import {
   ARC_TOKENS,
-  SWAP_ROUTER_ADDRESS,
   getPoolFee,
   encodeExactInputSingle,
   encodeApprove,

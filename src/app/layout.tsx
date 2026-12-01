@@ -6,7 +6,7 @@ import { UnifiedBalanceProvider } from "@/lib/circle-unified-balance-kit";
 
 export const metadata: Metadata = {
   title: "Arc Terminal | Modern Perpetual DEX",
-  description: "Trade perpetual futures with up to 20x leverage on Arc Mainnet.",
+  description: "Trade perpetuals with up to 50x leverage, swap, bridge and earn with USDC on Arc.",
 };
 
 export const viewport: Viewport = {
@@ -18,8 +18,6 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  const apiKey = process.env.NEXT_PUBLIC_CIRCLE_KIT_KEY || "8284e102d788202cba2c812efa5e2198:cc4ca0a633b7228fba17659ab27795a0";
-
   return (
     <html lang="en" className="h-full bg-white dark:bg-[#030304]">
       <head>
@@ -31,7 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body className="min-h-full flex flex-col antialiased bg-white dark:bg-[#030304] text-slate-900 dark:text-[#f4f4f7] selection:bg-[#8b5cf6]/30">
-        <UnifiedBalanceProvider apiKey={apiKey}>
+        <UnifiedBalanceProvider>
           <AppStateProvider><ExtendedProvider>{children}</ExtendedProvider></AppStateProvider>
         </UnifiedBalanceProvider>
       </body>

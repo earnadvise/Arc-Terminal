@@ -10,14 +10,14 @@ interface UnifiedBalanceContextType {
 
 const UnifiedBalanceContext = createContext<UnifiedBalanceContextType | undefined>(undefined);
 
-export const UnifiedBalanceProvider = ({ apiKey, children }: { apiKey: string; children: React.ReactNode }) => {
+export const UnifiedBalanceProvider = ({ children }: { children: React.ReactNode }) => {
   const [unifiedUSDC, setUnifiedUSDC] = useState(0);
   const [crossChainDetails, setCrossChainDetails] = useState<{chain: string, amount: number}[]>([]);
 
   useEffect(() => {
     let active = true;
     const fetchRealBalances = async () => {
-      if (!apiKey || typeof window === 'undefined' || !(window as any).ethereum) return;
+      if (typeof window === 'undefined' || !(window as any).ethereum) return;
       try {
         const accounts = await (window as any).ethereum.request({ method: 'eth_accounts' });
         if (!accounts || accounts.length === 0) return;
@@ -64,7 +64,7 @@ export const UnifiedBalanceProvider = ({ apiKey, children }: { apiKey: string; c
     // Poll every 10 seconds
     const interval = setInterval(fetchRealBalances, 10000);
     return () => { active = false; clearInterval(interval); };
-  }, [apiKey]);
+  }, []);
 
   const spend = async ({ amount, to, chain }: { amount: number; to: string; chain: string }) => {
     console.log('[Unified Balance Kit] Executing cross-chain spend of ' + amount + ' to ' + to + ' on ' + chain);
