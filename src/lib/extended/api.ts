@@ -45,7 +45,8 @@ export async function extendedRequest<T>(path: string, options: RequestOptions =
   const text = await res.text();
   let parsed: ExtendedEnvelope<T> | undefined;
   try {
-    parsed = text ? (JSON.parse(text) as ExtendedEnvelope<T>) : undefined;
+    // 64-bit ids are larger than JavaScript can hold exactly. Keep every digit by reading them as text.
+    parsed = text ? (JSON.parse(text.replace(/("(?:id|orderId|tradeId)"\s*:\s*)(\d{16,})/g, '$1"$2"')) as ExtendedEnvelope<T>) : undefined;
   } catch {
     parsed = undefined;
   }

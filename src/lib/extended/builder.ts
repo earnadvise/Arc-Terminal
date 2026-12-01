@@ -17,14 +17,18 @@ export interface BuilderStats {
   daily: BuilderDay[]; // newest first
 }
 
+// The dashboard lists every builder on Extended, so it is only used to confirm this is a builder account.
+// Our own numbers come from our own trade list below.
 interface RawDashboard {
-  total?: { builderName?: string; volume?: string; activeUsers?: number }[];
-  daily?: { date: string; volume?: string; activeUsers?: number }[];
+  total?: { builderName?: string }[];
 }
 
 interface RawBuilderTrade {
   id: number | string;
   time: number;
+  volume?: string | number | null;
+  makerId?: number | null;
+  takerId?: number | null;
   makerBuilderFee?: string | null;
   takerBuilderFee?: string | null;
 }
@@ -47,14 +51,15 @@ export async function fetchBuilderStats(apiKey: string): Promise<BuilderStats | 
   } catch {
     return null;
   }
-  const total = dash?.total?.[0];
-  if (!total) return null;
+  if (!dash?.total?.length) return null;
 
-  const feesByDay = new Map<string, number>();
+  const byDay = new Map<string, { volume: number; fees: number; users: Set<number> }>();
+  const allUsers = new Set<number>();
   let feesEarned = 0;
+  let totalVolume = 0;
   let tradesCounted = 0;
   let hitLimit = false;
-  let cursor: string | number | undefined;
+  let cursor: string | undefined;
 
   for (let page = 0; page < MAX_PAGES; page++) {
     let rows: RawBuilderTrade[] = [];
@@ -68,30 +73,38 @@ export async function fetchBuilderStats(apiKey: string): Promise<BuilderStats | 
     }
     if (!Array.isArray(rows) || rows.length === 0) break;
     for (const t of rows) {
-      const fee = num(t.makerBuilderFee) + num(t.takerBuilderFee);
+      const takerFee = num(t.takerBuilderFee);
+      const makerFee = num(t.makerBuilderFee);
+      const fee = takerFee + makerFee;
+      const user = num(t.takerBuilderFee != null ? t.takerId : t.makerId);
+      const volume = num(t.volume);
       feesEarned += fee;
+      totalVolume += volume;
       tradesCounted += 1;
+      if (user > 0) allUsers.add(user);
       const day = new Date(num(t.time)).toISOString().slice(0, 10);
-      feesByDay.set(day, (feesByDay.get(day) ?? 0) + fee);
+      const d = byDay.get(day) ?? { volume: 0, fees: 0, users: new Set<number>() };
+      d.volume += volume;
+      d.fees += fee;
+      if (user > 0) d.users.add(user);
+      byDay.set(day, d);
     }
     if (rows.length < 1000) break;
-    cursor = rows[rows.length - 1].id;
+    cursor = String(rows[rows.length - 1].id);
     if (page === MAX_PAGES - 1) hitLimit = true;
   }
 
-  const daily: BuilderDay[] = (dash.daily ?? [])
-    .map((d) => ({
-      date: d.date,
-      volume: num(d.volume),
-      activeUsers: num(d.activeUsers),
-      fees: feesByDay.get(d.date) ?? 0,
-    }))
-    .sort((a, b) => (a.date < b.date ? 1 : -1));
+  const daily: BuilderDay[] = Array.from(byDay, ([date, d]) => ({
+    date,
+    volume: d.volume,
+    activeUsers: d.users.size,
+    fees: d.fees,
+  })).sort((a, b) => (a.date < b.date ? 1 : -1));
 
   return {
-    name: total.builderName ?? 'Builder',
-    totalVolume: num(total.volume),
-    activeUsers: num(total.activeUsers),
+    name: 'Your builder account',
+    totalVolume,
+    activeUsers: allUsers.size,
     feesEarned,
     tradesCounted,
     hitLimit,
