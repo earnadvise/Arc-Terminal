@@ -1015,7 +1015,7 @@ export default function PerpetualsView() {
                           <td className="number-mono text-slate-900 dark:text-white">{pos.size}</td>
                           <td className="number-mono text-slate-700 dark:text-slate-300">${pos.entryPrice.toLocaleString()}</td>
                           <td className="number-mono text-slate-700 dark:text-slate-300">${pos.markPrice.toLocaleString()}</td>
-                          <td className="number-mono text-[#f59e0b]">${pos.liqPrice.toLocaleString()}</td>
+                          <td className="number-mono text-[#f59e0b]">{pos.liqPrice > 0 ? `$${pos.liqPrice.toLocaleString()}` : '--'}</td>
                           <td className={`number-mono font-bold ${isGain ? 'text-[#10b981]' : 'text-[#ef4444]'}`}>
                             {isGain ? '+' : ''}${pos.unrealizedPnl.toFixed(2)}
                           </td>
