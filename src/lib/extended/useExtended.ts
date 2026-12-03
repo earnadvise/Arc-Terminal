@@ -99,12 +99,8 @@ export interface UnlockProgress {
 }
 
 const num = (v: string | number | undefined) => Number(v ?? 0) || 0;
-// The app writes gold, silver and FX in lower case (xau-PERP), so positions and orders must match that.
-const LOWER_CASE_ASSETS = new Set(['XAU', 'XAG', 'EUR', 'GBP', 'JPY']);
-const toAppSymbol = (market: string) => {
-  const base = market.split('-')[0];
-  return `${LOWER_CASE_ASSETS.has(base.toUpperCase()) ? base.toLowerCase() : base}-PERP`;
-};
+// Pair names are Extended's own, for example BTC-USD or XAU-USD.
+const toAppSymbol = (market: string) => market;
 
 const toOpenOrder = (o: RawOrder, leverageByMarket: Record<string, number>): OpenOrder => ({
   id: String(o.id),

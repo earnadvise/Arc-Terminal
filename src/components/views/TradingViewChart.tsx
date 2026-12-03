@@ -4,23 +4,19 @@ import { useEffect, useRef, memo, useState } from 'react';
 import { useAppState } from '@/context/useAppState';
 import Datafeed from './datafeed';
 
-// Maps our internal pair symbols to TradingView symbols
+// Maps Extended's pair names to TradingView symbols
 const TV_SYMBOL_MAP: Record<string, string> = {
-  'BTC-PERP':  'Binance:BTCUSDT',
-  'ETH-PERP':  'Binance:ETHUSDT',
-  'SOL-PERP':  'Binance:SOLUSDT',
-  'SUI-PERP':  'Binance:SUIUSDT',
-  'APT-PERP':  'Binance:APTUSDT',
-  'ARC-PERP':  'Binance:BTCUSDT',
-  'xau-PERP':  'TVC:GOLD',
-  'xag-PERP':  'TVC:SILVER',
-  'eur-PERP':  'FX:EURUSD',
-  'gbp-PERP':  'FX:GBPUSD',
-  'jpy-PERP':  'FX:USDJPY',
-  'HYPE-PERP': 'Hyperliquid:HYPE',
-  'ASTER-PERP':'Binance:ASTRUSDT',
-  'LIT-PERP': 'Binance:LITUSDT',
-  
+  'BTC-USD':   'Binance:BTCUSDT',
+  'ETH-USD':   'Binance:ETHUSDT',
+  'SOL-USD':   'Binance:SOLUSDT',
+  'SUI-USD':   'Binance:SUIUSDT',
+  'APT-USD':   'Binance:APTUSDT',
+  'XAU-USD':   'TVC:GOLD',
+  'XAG-USD':   'TVC:SILVER',
+  'EUR-USD':   'FX:EURUSD',
+  'HYPE-USD':  'Hyperliquid:HYPE',
+  'ASTER-USD': 'Binance:ASTRUSDT',
+  'LIT-USD':   'Binance:LITUSDT',
 };
 
 interface Props {
@@ -42,7 +38,7 @@ function TradingViewChart({ symbol, timeframe = '60' }: Props) {
   const tvWidgetRef = useRef<any>(null);
 
   // Never fall back to Bitcoin for a different market: that would show the wrong chart.
-  const base = symbol.replace('-PERP', '');
+  const base = symbol.replace(/-USD$/, '');
   const category = markets.find(m => m.symbol === symbol)?.category;
   const tvSymbol: string | null =
     TV_SYMBOL_MAP[symbol] ?? (category === 'Crypto' && /^[A-Z][A-Z0-9]*$/.test(base) ? `Binance:${base}USDT` : null);

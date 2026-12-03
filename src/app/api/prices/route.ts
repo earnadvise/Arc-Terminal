@@ -8,13 +8,7 @@ const num = (v: unknown) => {
   return Number.isFinite(n) ? n : 0;
 };
 
-// The app writes these in lower case (xau-PERP). Keep in step with toAppSymbol in the Extended hook.
-const LOWER_CASE_ASSETS = new Set(['XAU', 'XAG', 'EUR', 'GBP', 'JPY']);
-const toAppSymbol = (market: string) => {
-  const base = market.split('-')[0];
-  return `${LOWER_CASE_ASSETS.has(base.toUpperCase()) ? base.toLowerCase() : base}-PERP`;
-};
-
+// The pair names are Extended's own (BTC-USD, XAU-USD, TSLA-USD ...), unchanged.
 type Category = 'Crypto' | 'Stocks' | 'Commodities' | 'Forex';
 function categoryOf(m: { category?: string; subCategory?: string }): Category {
   if (m.subCategory === 'Commodity') return 'Commodities';
@@ -56,12 +50,12 @@ export async function GET() {
       if (/^PLACE_/.test(m.name)) continue; // Extended's reserved placeholder slots
       const price = num(s.lastPrice) || num(s.markPrice);
       if (!(price > 0)) continue;
-      const symbol = toAppSymbol(m.name);
+      const symbol = m.name;
       if (seen.has(symbol)) continue;
       seen.add(symbol);
       markets.push({
         symbol,
-        name: m.description || m.assetName || symbol.replace('-PERP', ''),
+        name: m.description || m.assetName || symbol.replace(/-USD$/, ''),
         category: categoryOf(m),
         lastPrice: price,
         change24h: Number((num(s.dailyPriceChangePercentage) * 100).toFixed(2)),

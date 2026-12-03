@@ -90,9 +90,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [activeTab, setActiveTab] = useState<AppTab>('Home');
   // Start with one empty placeholder. The real list is Extended's markets, loaded from /api/prices in a moment.
   const [markets, setMarkets] = useState<Market[]>(() =>
-    initialMarkets.filter(m => m.symbol === 'BTC-PERP').map(m => ({ ...m, lastPrice: 0, prevPrice: 0, change24h: 0, volume24h: 0, openInterest: 0, fundingRate: 0, high24h: 0, low24h: 0 })),
+    initialMarkets.filter(m => m.symbol === 'BTC-PERP').map(m => ({ ...m, symbol: 'BTC-USD', lastPrice: 0, prevPrice: 0, change24h: 0, volume24h: 0, openInterest: 0, fundingRate: 0, high24h: 0, low24h: 0 })),
   );
-  const [activePairSymbol, setActivePairSymbol] = useState<string>('BTC-PERP');
+  const [activePairSymbol, setActivePairSymbol] = useState<string>('BTC-USD');
   const [timeframe, setTimeframe] = useState<string>('1h');
   const [leverageState, setLeverageState] = useState<number>(10);
   const setLeverage = (lev: number) => setLeverageState(Math.min(125, Math.max(1, lev)));
