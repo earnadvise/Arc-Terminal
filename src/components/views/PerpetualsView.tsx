@@ -61,7 +61,7 @@ export default function PerpetualsView() {
   const isProcessing = ext.busy;
 
   const [searchTerm, setSearchTerm] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState<'All' | 'Crypto' | 'Commodities' | 'Forex'>('All');
+  const [categoryFilter, setCategoryFilter] = useState<'All' | 'Crypto' | 'Stocks' | 'Commodities' | 'Forex'>('All');
   const [orderType, setOrderType] = useState<'Market' | 'Limit' | 'Stop' | 'Trailing' | 'OCO'>('Market');
   
   const [tradeSide, setTradeSide] = useState<'LONG' | 'SHORT'>('LONG');
@@ -136,6 +136,10 @@ export default function PerpetualsView() {
       addNotification('warning', 'Order type', `${orderType} orders are not available yet. Use Market or Limit.`);
       return;
     }
+    if (Object.keys(ext.maxLeverage).length > 0 && !(activePair.symbol in ext.maxLeverage)) {
+      addNotification('error', 'Market', `${activePair.symbol} is not available to trade on Extended yet.`);
+      return;
+    }
     if (parsedSize <= 0) { addNotification('error', 'Order', 'Enter a size.'); return; }
     const tp = exitsOpen && entryTp ? parseFloat(entryTp) : undefined;
     const sl = exitsOpen && entrySl ? parseFloat(entrySl) : undefined;
@@ -202,7 +206,7 @@ export default function PerpetualsView() {
         {markets.slice(0, 30).map((m, idx, arr) => {
           const isUp = m.change24h >= 0;
           const isActive = activePair.symbol === m.symbol;
-          const displaySymbol = (m.symbol.split('-')[0] + 'USDT').toUpperCase();
+          const displaySymbol = m.symbol;
           
           return (
             <div key={m.symbol} className="flex items-center gap-4">
@@ -232,7 +236,7 @@ export default function PerpetualsView() {
               >
                 <div className="flex items-center gap-1">
                   
-                  {(activePair.symbol.split('-')[0] + 'USDT').toUpperCase()}
+                  {activePair.symbol}
                   
                 </div>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 9 6 6 6-6"/></svg>
@@ -254,7 +258,7 @@ export default function PerpetualsView() {
                     />
                   </div>
                   <div className="flex gap-1 mt-2">
-                    {(['All', 'Crypto', 'Commodities', 'Forex'] as const).map(cat => (
+                    {(['All', 'Crypto', 'Stocks', 'Commodities', 'Forex'] as const).map(cat => (
                       <button
                         key={cat}
                         onClick={() => setCategoryFilter(cat)}
@@ -1027,7 +1031,7 @@ export default function PerpetualsView() {
                         {ext.closedPositions.map((p) => (
                           <tr key={p.key} className="hover:bg-slate-200 dark:hover:bg-[#1f1f2e]/50 transition-colors">
                             <td className="py-2 pl-4 text-slate-500 dark:text-[#8a8a9e]">{formatHistoryTime(p.closedTime)}</td>
-                            <td className="font-bold text-slate-900 dark:text-white">{p.market.split('-')[0]}-PERP</td>
+                            <td className="font-bold text-slate-900 dark:text-white">{p.market}</td>
                             <td className={`font-bold ${p.side === 'LONG' ? 'text-[#10b981]' : 'text-[#ef4444]'}`}>
                               {p.side === 'LONG' ? 'Long' : 'Short'}{p.leverage > 0 ? ` ${p.leverage}x` : ''}
                               {p.exitType !== 'TRADE' && <span className="ml-1 px-1 rounded bg-[#ef4444]/15 text-[#ef4444] text-[9px]">{p.exitType === 'LIQUIDATION' ? 'LIQ' : 'ADL'}</span>}
@@ -1059,7 +1063,7 @@ export default function PerpetualsView() {
                         {ext.fills.map((f) => (
                           <tr key={f.key} className="hover:bg-slate-200 dark:hover:bg-[#1f1f2e]/50 transition-colors">
                             <td className="py-2 pl-4 text-slate-500 dark:text-[#8a8a9e]">{formatHistoryTime(f.time)}</td>
-                            <td className="font-bold text-slate-900 dark:text-white">{f.market.split('-')[0]}-PERP</td>
+                            <td className="font-bold text-slate-900 dark:text-white">{f.market}</td>
                             <td className={`font-bold ${f.side === 'BUY' ? 'text-[#10b981]' : 'text-[#ef4444]'}`}>
                               {f.side === 'BUY' ? 'Buy' : 'Sell'}
                               <span className="ml-1 text-[9px] font-semibold text-slate-400">{f.tradeType !== 'TRADE' ? (f.tradeType === 'LIQUIDATION' ? 'LIQ' : 'ADL') : f.isTaker ? 'Taker' : 'Maker'}</span>

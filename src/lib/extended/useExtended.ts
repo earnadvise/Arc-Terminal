@@ -99,7 +99,8 @@ export interface UnlockProgress {
 }
 
 const num = (v: string | number | undefined) => Number(v ?? 0) || 0;
-const toAppSymbol = (market: string) => `${market.split('-')[0]}-PERP`;
+// Pair names are Extended's own, for example BTC-USD or XAU-USD.
+const toAppSymbol = (market: string) => market;
 
 const toOpenOrder = (o: RawOrder, leverageByMarket: Record<string, number>): OpenOrder => ({
   id: String(o.id),

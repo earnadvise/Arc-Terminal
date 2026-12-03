@@ -18,7 +18,7 @@ export default function HistoryView() {
     id: `ext-${f.key}`,
     time: new Date(f.time).toLocaleString(),
     timestamp: f.time,
-    pair: f.market.replace(/-USD$/, '-PERP'),
+    pair: f.market,
     side: f.side,
     type: f.tradeType && f.tradeType !== 'TRADE' ? f.tradeType : f.isTaker ? 'Market' : 'Limit',
     size: `${f.qty} ${f.market.split('-')[0]}`,

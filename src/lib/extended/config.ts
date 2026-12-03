@@ -35,7 +35,7 @@ export const ORDER_TTL_MS = 60 * 60 * 1000;
 /** Settlement expiry is the order expiry plus this buffer. */
 export const SETTLEMENT_BUFFER_MS = 14 * 24 * 60 * 60 * 1000;
 
-export const toMarketName = (symbol: string): string => `${symbol.split(/[-/]/)[0].toUpperCase()}-USD`;
+export const toMarketName = (symbol: string): string => (/-USD$/.test(symbol) ? symbol : `${symbol.split(/[-/]/)[0].toUpperCase()}-USD`);
 
 /**
  * Highest fee rate (as a fraction) Extended's schedule can charge: 5.5 bps.

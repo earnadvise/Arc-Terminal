@@ -4,23 +4,19 @@ import { useEffect, useRef, memo, useState } from 'react';
 import { useAppState } from '@/context/useAppState';
 import Datafeed from './datafeed';
 
-// Maps our internal pair symbols to TradingView symbols
+// Maps Extended's pair names to TradingView symbols
 const TV_SYMBOL_MAP: Record<string, string> = {
-  'BTC-PERP':  'Binance:BTCUSDT',
-  'ETH-PERP':  'Binance:ETHUSDT',
-  'SOL-PERP':  'Binance:SOLUSDT',
-  'SUI-PERP':  'Binance:SUIUSDT',
-  'APT-PERP':  'Binance:APTUSDT',
-  'ARC-PERP':  'Binance:BTCUSDT',
-  'xau-PERP':  'TVC:GOLD',
-  'xag-PERP':  'TVC:SILVER',
-  'eur-PERP':  'FX:EURUSD',
-  'gbp-PERP':  'FX:GBPUSD',
-  'jpy-PERP':  'FX:USDJPY',
-  'HYPE-PERP': 'Hyperliquid:HYPE',
-  'ASTER-PERP':'Binance:ASTRUSDT',
-  'LIT-PERP': 'Binance:LITUSDT',
-  
+  'BTC-USD':   'Binance:BTCUSDT',
+  'ETH-USD':   'Binance:ETHUSDT',
+  'SOL-USD':   'Binance:SOLUSDT',
+  'SUI-USD':   'Binance:SUIUSDT',
+  'APT-USD':   'Binance:APTUSDT',
+  'XAU-USD':   'TVC:GOLD',
+  'XAG-USD':   'TVC:SILVER',
+  'EUR-USD':   'FX:EURUSD',
+  'HYPE-USD':  'Hyperliquid:HYPE',
+  'ASTER-USD': 'Binance:ASTRUSDT',
+  'LIT-USD':   'Binance:LITUSDT',
 };
 
 interface Props {
@@ -38,13 +34,17 @@ declare global {
 function TradingViewChart({ symbol, timeframe = '60' }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   
-  const { isDarkMode } = useAppState();
+  const { isDarkMode, markets } = useAppState();
   const tvWidgetRef = useRef<any>(null);
 
-  const tvSymbol = TV_SYMBOL_MAP[symbol] ?? 'Binance:BTCUSDT';
+  // Never fall back to Bitcoin for a different market: that would show the wrong chart.
+  const base = symbol.replace(/-USD$/, '');
+  const category = markets.find(m => m.symbol === symbol)?.category;
+  const tvSymbol: string | null =
+    TV_SYMBOL_MAP[symbol] ?? (category === 'Crypto' && /^[A-Z][A-Z0-9]*$/.test(base) ? `Binance:${base}USDT` : null);
 
 useEffect(() => {
-    if (!containerRef.current) return;
+    if (!containerRef.current || !tvSymbol) return;
     
     // Clear container
     containerRef.current.innerHTML = '';
@@ -149,6 +149,17 @@ useEffect(() => {
       }
     };
   }, [tvSymbol, timeframe, isDarkMode]);
+
+  if (!tvSymbol) {
+    return (
+      <div className="w-full h-full flex items-center justify-center rounded-xl border border-dashed border-slate-300 dark:border-[#1f1f2e] p-6 text-center">
+        <div>
+          <p className="text-sm font-bold text-slate-700 dark:text-slate-200">{base} chart is not available yet</p>
+          <p className="mt-1 text-xs text-slate-500 dark:text-[#8a8a9e]">Prices and orders are live from Extended. You can still trade this market.</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={"w-full h-full relative flex flex-col"}>

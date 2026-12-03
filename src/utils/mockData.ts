@@ -1,7 +1,7 @@
 export interface Market {
   symbol: string;
   name: string;
-  category: 'Crypto' | 'Commodities' | 'Forex';
+  category: 'Crypto' | 'Stocks' | 'Commodities' | 'Forex';
   lastPrice: number;
   prevPrice: number;
   change24h: number;
