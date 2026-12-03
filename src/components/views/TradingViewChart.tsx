@@ -57,7 +57,7 @@ useEffect(() => {
         container: containerRef.current,
         library_path: '/charting_library/',
         locale: 'en',
-        disabled_features: ['use_localstorage_for_settings', 'create_volume_indicator_by_default', 'header_symbol_search'],
+        disabled_features: ['create_volume_indicator_by_default', 'header_symbol_search'],
         enabled_features: ['study_templates'],
         charts_storage_url: 'https://saveload.tradingview.com',
         charts_storage_api_version: '1.1',
@@ -69,6 +69,9 @@ useEffect(() => {
         overrides: {
           'paneProperties.background': isDarkMode ? '#13131a' : '#ffffff',
           'paneProperties.backgroundType': 'solid',
+          // Show the time left until the current candle closes. Users can switch it off
+          // in the chart settings, and the choice is remembered after a refresh.
+          'mainSeriesProperties.showCountdown': true,
         }
       };
 
