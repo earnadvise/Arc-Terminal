@@ -227,14 +227,7 @@ export default function LandingView() {
                 })}
               </div>
 
-              <button
-                onClick={() => setActiveTab('Perpetuals')}
-                className="mt-4 w-full min-h-[48px] flex items-center justify-center gap-2 rounded-2xl bg-[#e5c07b] hover:bg-[#d4ae6a] text-slate-900 font-bold text-sm transition-colors"
-              >
-                Open the trading terminal
-                <ArrowRight size={16} />
-              </button>
-              <p className="mt-3 text-center text-[11px] text-slate-400 dark:text-[#6b6b80]">Reference prices, refreshed every second. Orders fill at the exchange price.</p>
+              <p className="mt-4 text-center text-[11px] text-slate-400 dark:text-[#6b6b80]">Live prices from Extended. Tap a market to trade it.</p>
             </div>
             </div>
           </motion.div>
