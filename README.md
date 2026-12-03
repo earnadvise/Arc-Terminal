@@ -1,119 +1,95 @@
-# ⚡ Arc Terminal
+# ArcTerminalAI
 
-> **Next-Generation Agentic Derivatives, Spot AMM & Real-Yield Vault Interface on Arc Mainnet.**
+A USDC-native trading and money app on Arc. Trade perpetuals, swap, bridge, earn and send escrow payments from one screen, with your own wallet signing every action. We hold no user funds.
 
-[![Live Web App](https://img.shields.io/badge/Web_App-arcterminalai.xyz-01C38E?style=for-the-badge&logo=vercel)](https://arcterminalai.xyz)
-[![X / Twitter](https://img.shields.io/badge/Follow-@arcterminalai-0052FF?style=for-the-badge&logo=x)](https://x.com/arcterminalai)
-[![Network](https://img.shields.io/badge/Network-Arc_Mainnet-0A786A?style=for-the-badge)](https://arc.io)
+[![Live app](https://img.shields.io/badge/Web_App-arcterminalai.xyz-01C38E?style=for-the-badge)](https://arcterminalai.xyz)
+[![X](https://img.shields.io/badge/Follow-@arcterminalai-0052FF?style=for-the-badge&logo=x)](https://x.com/arcterminalai)
 
----
+Live: https://arcterminalai.xyz
 
-## 🌟 Project Overview
+## What it does
 
-**Arc Terminal** is a unified decentralized trading terminal designed for active traders and autonomous AI agents. Built natively on **Arc Mainnet**, it combines agentic natural language trade execution via **Arc AI**, zero price-impact perpetual derivatives, and autocompounding ERC-4626 stablecoin **Vault** liquidity pools into a high-performance, non-custodial Web3 interface.
+**Perpetuals (powered by Extended)**
+- Trade perpetuals on Extended's order book. Orders are signed in your browser, and Extended fills them.
+- Deposit USDC from Arc and withdraw back to Arc from inside the app.
+- Market and limit orders, take profit and stop loss (when opening a position and on open positions), live positions and PnL, open orders, trade history, and a real order book and recent trades.
+- Markets and prices are Extended's own, with leverage up to each market's maximum.
+- Orders carry our builder code, so we earn a builder fee on volume routed through the app. The fee is part of the order you sign.
 
----
+**Swap**
+- Circle App Kit swaps for USDC, EURC and cirBTC on Arc.
+- Other tokens are routed through the LI.FI aggregator. If no route exists, the app says so.
 
-## 🔗 Live Demo & Video
+**Bridge**
+- Circle App Kit fast transfers (CCTP) between Arc and Ethereum, Base, Arbitrum, Optimism, Polygon and Avalanche. Circle delivers the USDC on the destination chain, so no gas is needed there.
 
-- **Live Demo Link:** [https://arcterminalai.xyz](https://arcterminalai.xyz)
-- **Demo Video Link:** [Watch Demo Video on YouTube](https://youtu.be/obzSXVyPAaM)
+**Earn**
+- Browse and use live USDC vaults on Arc through Circle's Earn kit. Yields come from the vaults themselves and can change.
 
----
+**SafePay**
+- Lock USDC in an onchain escrow for a receiver, then release or cancel it.
 
-## 📸 Screenshots
+**Arc AI**
+- A chat assistant for balances, open positions, market prices and swap commands. Every action is confirmed in your own wallet.
 
-![Interface View 1](./public/screenshot-1.png)
-![Interface View 2](./public/screenshot-2.png)
-![Interface View 3](./public/screenshot-3.png)
+**Portfolio and History**
+- One view of your wallet, your cross-chain USDC and your Extended account, plus a history of swaps and perps fills.
+- Builder accounts also see a Builder Rewards panel.
 
----
+**Referrals**
+- Referrers earn 40% of our builder fee on their referrals' trades, tracked live and paid daily in USDC on Arc once they reach $5. Documentation: [docs/REFERRALS.md](docs/REFERRALS.md).
 
-## 🔥 Features
+## Circle products used
 
-### 🤖 1. Agentic Natural Language Execution (Arc AI)
-- **LLM Intent Engine:** Execute complex token swaps, open leveraged positions, and optimize portfolio allocation using natural language chat prompts (e.g. `/swap 10 USDC to EURC`).
-- **ABI Payload Encoding:** Automatically constructs optimal routing and contract payloads for one-click wallet signature approval.
-- **100% Non-Custodial:** User funds remain fully controlled by the connected Web3 wallet.
+- **USDC on Arc:** gas, collateral, payouts and the base asset of the app.
+- **Circle App Kit:** bridging (CCTP fast transfers) and swaps.
+- **Circle Earn kit:** yield vaults on Arc.
+- **Unified balance kit:** cross-chain USDC balances.
+- **EURC:** supported in swaps.
 
-### 📈 2. 20x Perpetual Derivatives
-- **Zero Price Impact:** Execute leveraged trades up to 20x on BTC, ETH, and SOL index prices.
-- **Vault LP Collateralization:** Leveraged positions are backed directly by the platform's multi-asset Vault liquidity pools.
-- **Max Position Sizing:** Built-in dynamic MAX button calculating exact position limits accounting for margin, leverage, and fee buffers.
+## Safety and regions
 
-### 🏦 3. Real Yield Vaults (ERC-4626)
-- **4.5% - 5.0% APY:** Generates organic, non-inflationary yield from perpetual trading fees, borrowing interest (funding rates), liquidations, and AMM swap fees.
-- **Autocompounding Shares:** Tokenized vault shares (`aUSDC`, `aEURC`) automatically accrue value relative to underlying `totalAssets()`.
+- Self-custodial. Your wallet signs every action, and your trading key is derived from your own signature and kept in your browser.
+- Perpetuals are blocked for visitors from regions that Extended restricts (including the US, UK and Canada). Other features are available more widely.
+- Perpetuals carry a high risk of loss. Nothing in this app is financial advice.
 
-### 💳 4. Cross-Chain Bridge (Circle CCTP)
-- **Seamless USDC Bridging:** Transfer USDC between Arc Mainnet and other supported EVM chains using Circle's Cross-Chain Transfer Protocol.
-- **Real-Time UI Tracking:** Live status updates for cross-chain transfers directly within the terminal.
+## Contracts (Arc Mainnet)
 
-### 🛡️ 5. Direct RPC Failover Architecture
-- **Zero-Latency Reads:** Routes read queries directly to the Arc Mainnet RPC, bypassing browser wallet read timeouts.
-- **Resilient Polling:** 2-second fast balance polling, staggered post-transaction refreshes, and state synchronization to prevent UI flickering.
+- **ArcSafePay (escrow):** [`0xCA51920257DD503150F3eF9a3fE4a34B2176C866`](https://explorer.arc.io/address/0xCA51920257DD503150F3eF9a3fE4a34B2176C866)
 
----
+Perps are settled on Extended, so there is no perps contract of ours to audit.
 
-## 🔄 Recent Updates (Latest)
+## Development
 
-- **Arc Mainnet Migration:** Fully migrated the entire platform from Arc Testnet to Arc Mainnet — all contracts, RPC endpoints, and configurations now operate on the live production network.
-- **AppKit Cross-Chain Bridge:** Implemented a seamless cross-chain USDC bridge using Circle's AppKit and CCTP, enabling transfers between Arc Mainnet and supported EVM chains with real-time UI tracking.
-- **Premium Light Mode Overhaul:** Fully migrated the decentralized application to a stunning, modern light theme featuring vivid sky blue gradients, frosted glassmorphism panels, and crisp charcoal text for enhanced professional aesthetics.
-- **Client-Side Oracle Synchronization:** Resolved Vercel geo-blocking issues by migrating price fetching directly to the client side, ensuring 100% accurate real-time index prices for Perpetuals.
-- **UI Legibility Enhancements:** Improved contrast and text visibility across the Arc AI Terminal and Yield Vaults to guarantee readability.
-- **Contract Architecture Preserved:** All Arc Mainnet smart contracts remain unchanged and fully functional without disruption.
+Prerequisites: Node.js 20 or later.
 
----
-
-## 🔵 Circle Products Used
-
-Arc Terminal heavily relies on Circle's stablecoin infrastructure for routing, settlement, and yield generation:
-- **Circle AppKit & CCTP:** Powers the native cross-chain bridging infrastructure between Arc Mainnet and supported EVM chains.
-- **USDC:** Used as the primary base currency for swap routing, perpetual margin collateral, and our primary ERC-4626 Yield Vault.
-- **EURC:** Supported for FX swaps against USDC and has its own dedicated Yield Vault.
-
----
-
-## 📜 Smart Contracts (Arc Mainnet)
-
-- **ArcPerpRouter:** [`0x68E6EF57B846CA3dBb3Aed6E8e7512BB2180C8C7`](https://explorer.arc.io/address/0x68E6EF57B846CA3dBb3Aed6E8e7512BB2180C8C7)
-- **ArcSafePay:** [`0xCA51920257DD503150F3eF9a3fE4a34B2176C866`](https://explorer.arc.io/address/0xCA51920257DD503150F3eF9a3fE4a34B2176C866)
-
----
-
-## 🚀 Installation Instructions
-
-### 1. Clone the Repository
 ```bash
 git clone https://github.com/earnadvise/Arc-Terminal.git
 cd Arc-Terminal
-```
-
-### 2. Install Dependencies
-```bash
 npm install
-```
-
-### 3. Run Development Server
-```bash
 npm run dev
 ```
-Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-### 4. Build for Production
-```bash
-npm run build
-```
+Open http://localhost:3000. To build for production, run `npm run build`.
 
----
+### Environment variables
 
-## 🏗️ Architecture & Smart Contracts
+None are needed to run the app locally. The server features below read these. Never commit their values.
 
-Arc Terminal functions as a **Smart Routing DEX Aggregator**.
+| Name | Purpose |
+|---|---|
+| `NEXT_PUBLIC_EXTENDED_BUILDER_ID` | Optional. Builder code used on perps orders (a default is built in). |
+| `NEXT_PUBLIC_EXTENDED_BUILDER_FEE` | Optional. Builder fee rate on perps orders. |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Redis storage for referrals (Upstash). The `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` names also work. |
+| `EXTENDED_BUILDER_API_KEY` | Builder account key used by the daily referral job. Server only. |
+| `CRON_SECRET` | Protects the daily referral job. Server only. |
+| `REFERRAL_PAYOUT_PRIVATE_KEY` | Payout wallet for referral rewards. Server only, keep its balance small. |
+| `REFERRAL_PAYOUTS_LIVE` | Set to `true` to send real payouts. Without it the job is a dry run. |
+| `REFERRAL_PAYOUTS_PAUSED` | Set to `true` to stop all payouts. |
+| `REFERRAL_DAILY_CAP_USDC` | Optional. Daily payout cap (default 200). |
 
-### Smart Contract Integrations
-- **ArcRouter (Custom Deployment):** [`0x2de601bE529C4D59DC2b11725a2c75e06aC4cDBa`](https://arcscan.app/address/0x2de601bE529C4D59DC2b11725a2c75e06aC4cDBa)
-  - All token swaps on Arc Terminal are routed through our own custom deployed smart contract which acts as a pass-through proxy to capture a 0.1% protocol fee for the treasury.
-- **Synthra V3 SwapRouter:** Underlying AMM liquidity pools used to solve the "cold-start" liquidity problem.
+The Extended proxy must run in a region Extended allows. On Vercel, set the Function Region accordingly.
 
+## Tech stack
+
+Next.js, React, TypeScript, ethers, Circle App Kit, Upstash Redis.

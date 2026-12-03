@@ -49,7 +49,6 @@ interface AppContextType {
   connectWallet: (type: string) => Promise<void>;
   disconnectWallet: () => void;
   getProvider: () => any;
-  claimFaucet: () => void;
   addNotification: (type: 'info' | 'success' | 'warning' | 'error', title: string, message: string, txHash?: string) => void;
   dismissNotification: (id: string) => void;
   addHistoryItem: (item: Omit<HistoryItem, 'id' | 'time'>) => void;
@@ -283,12 +282,11 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setBalances({ USDC:0, walletUSDC:0, marginUSDC:0, BTC:0, ETH:0, SOL:0, ARC:0, EURC:0, USDT:0 });
   };
 
-  const claimFaucet = () => { if (typeof window !== 'undefined') window.open('https://faucet.circle.com/', '_blank'); addNotification('info', 'Circle Faucet', 'Opened faucet.circle.com to request USDC.'); };
 
   const setActivePairBySymbol = (symbol: string) => setActivePairSymbol(symbol);
 
   return (
-    <AppContext.Provider value={{ activeTab, setActiveTab, markets, activePair, setActivePairBySymbol, positions: walletConnected ? positions : [], openOrders: walletConnected ? openOrders : [], history: walletConnected ? history : [], walletConnected, walletAddress, walletType, balances, setBalances, notifications, timeframe, setTimeframe, candleData, leverage, setLeverage, marginMode, setMarginMode, connectWallet, disconnectWallet, getProvider, claimFaucet, addNotification, dismissNotification, addHistoryItem, clearHistory, isDarkMode, toggleDarkMode }}>
+    <AppContext.Provider value={{ activeTab, setActiveTab, markets, activePair, setActivePairBySymbol, positions: walletConnected ? positions : [], openOrders: walletConnected ? openOrders : [], history: walletConnected ? history : [], walletConnected, walletAddress, walletType, balances, setBalances, notifications, timeframe, setTimeframe, candleData, leverage, setLeverage, marginMode, setMarginMode, connectWallet, disconnectWallet, getProvider, addNotification, dismissNotification, addHistoryItem, clearHistory, isDarkMode, toggleDarkMode }}>
       {children}
     </AppContext.Provider>
   );

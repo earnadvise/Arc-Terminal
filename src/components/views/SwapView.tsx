@@ -226,7 +226,7 @@ export default function SwapView() {
     if (amount < 0.0001) return amount.toExponential(2);
     return amount.toLocaleString(undefined, { maximumFractionDigits: 4 });
   };
-  const { walletConnected, walletAddress, balances, setBalances, addNotification, addHistoryItem, claimFaucet, markets, getProvider } = useAppState();
+  const { walletConnected, walletAddress, balances, setBalances, addNotification, addHistoryItem, markets, getProvider } = useAppState();
 
   const [fromToken, setFromToken] = useState('USDC');
   const [toToken, setToToken]     = useState('EURC');
@@ -242,9 +242,8 @@ export default function SwapView() {
   
   const [dynamicTokens, setDynamicTokens] = useState<TokenMeta[]>(TOKENS);
   
-  const [isProMode, setIsProMode] = useState(false);
+  const isProMode = false;
   const [timeframe, setTimeframe] = useState('1D');
-  const [isMevProtected, setIsMevProtected] = useState(true);
 
 
 
@@ -566,10 +565,10 @@ export default function SwapView() {
     addHistoryItem({
       pair: `${fromToken}/${toToken}`,
       side: 'SWAP',
-      type: 'AMM Swap',
+      type: 'Swap',
       size: `${parsed} ${fromToken}`,
       price: `1 ${fromToken} = ${displayExchangeRate} ${toToken}`,
-      fee: '0.30%',
+      fee: 'Included in the quote',
       status: 'SUCCESS',
       category: 'Swap',
       txHash: realTxHash || undefined,
@@ -598,86 +597,10 @@ export default function SwapView() {
   const fromToken_ = TOKENS.find(t => t.symbol === fromToken)!;
 
   
-  // Mock chart data for Pro mode
-  const mockChartData = React.useMemo(() => {
-    return Array.from({ length: 24 }).map((_, i) => ({
-      time: `${i}:00`,
-      price: fromPrice > 0 ? effectiveExchangeRate * (1 + (Math.random() - 0.5) * 0.05) : 1
-    }));
-  }, [fromPrice, toPrice]);
-
   return (
     <main className="w-full flex-1 max-w-[1600px] mx-auto p-4 lg:p-6 min-h-[calc(100vh-140px)] select-none animate-fadeIn flex flex-col">
-      {/* PRO MODE TOGGLE */}
-      <div className="w-full flex justify-end mb-4 lg:mb-6">
-        <button
-          onClick={() => setIsProMode(!isProMode)}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all border shadow-sm cursor-pointer ${
-            isProMode 
-            ? 'bg-[#8b5cf6]/10 border-[#8b5cf6]/30 text-[#8b5cf6]' 
-            : 'bg-white dark:bg-[#13131a] border-slate-200 dark:border-[#1f1f2e] text-slate-500 dark:text-[#8a8a9e] hover:text-slate-900 dark:hover:text-white'
-          }`}
-        >
-          <LucideLineChart size={16} />
-          {isProMode ? 'Pro Mode Active' : 'Enable Pro Mode'}
-        </button>
-      </div>
-
       <div className={`w-full flex-1 flex flex-col ${isProMode ? 'lg:flex-row items-start' : 'items-center justify-center'} gap-6`}>
         
-        {/* LEFT COLUMN: PRO CHART (ONLY IN PRO MODE) */}
-        {isProMode && (
-          <div className="flex-[2] flex flex-col gap-4 w-full">
-            <div className="bg-white dark:bg-[#13131a] border border-slate-200 dark:border-[#1f1f2e] rounded-3xl p-6 shadow-2xl flex-1 flex flex-col min-h-[500px]">
-              <div className="flex justify-between items-start mb-6">
-                <div>
-                  <div className="flex items-center gap-3 mb-2">
-                    <div className="flex -space-x-2">
-                      <div className="w-8 h-8 rounded-full bg-[#8b5cf6] border-2 border-white dark:border-[#13131a] flex items-center justify-center text-[10px] font-bold text-white z-10">{fromToken.substring(0,2)}</div>
-                      <div className="w-8 h-8 rounded-full bg-[#3b82f6] border-2 border-white dark:border-[#13131a] flex items-center justify-center text-[10px] font-bold text-white">{toToken.substring(0,2)}</div>
-                    </div>
-                    <h2 className="text-2xl font-black text-slate-900 dark:text-white">{fromToken} / {toToken}</h2>
-                    <span className="px-2 py-1 rounded bg-[#10b981]/10 text-[#10b981] text-xs font-bold">+2.45%</span>
-                  </div>
-                  <div className="text-4xl font-mono font-black text-slate-900 dark:text-white">
-                    {displayExchangeRate}
-                  </div>
-                </div>
-                <div className="flex gap-2 p-1 bg-slate-50 dark:bg-[#0c0c10] border border-slate-100 dark:border-[#1f1f2e] rounded-xl">
-                  {['1H', '1D', '1W', '1M'].map((tf) => (
-                    <button key={tf} onClick={() => setTimeframe(tf)} className={`px-4 py-1.5 text-xs font-bold rounded-lg transition-colors cursor-pointer ${timeframe === tf ? 'bg-white dark:bg-[#1f1f2e] shadow-sm text-slate-900 dark:text-white' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}>{tf}</button>
-                  ))}
-                </div>
-              </div>
-              
-              <div style={{ width: '100%', height: 350, minHeight: 350 }}>
-                <ResponsiveContainer width="100%" height={350}>
-                  <LineChart data={mockChartData}>
-                    <XAxis dataKey="time" axisLine={false} tickLine={false} tick={{fill: '#8a8a9e', fontSize: 12}} dy={10} />
-                    <YAxis domain={['auto', 'auto']} orientation="right" axisLine={false} tickLine={false} tick={{fill: '#8a8a9e', fontSize: 12}} dx={10} />
-                    <Tooltip 
-                      content={({ active, payload, label }) => {
-                        if (active && payload && payload.length) {
-                          return (
-                            <div className="bg-white dark:bg-[#13131a] border border-slate-200 dark:border-[#1f1f2e] p-3 rounded-xl shadow-lg">
-                              <p className="text-slate-500 dark:text-[#8a8a9e] text-xs mb-1">{label}</p>
-                              <p className="text-[#8b5cf6] font-bold">
-                                Price: {Number(payload[0].value).toFixed(4)}
-                              </p>
-                            </div>
-                          );
-                        }
-                        return null;
-                      }}
-                    />
-                    <Line type="monotone" dataKey="price" stroke="#8b5cf6" strokeWidth={3} dot={false} activeDot={{ r: 6, fill: "#8b5cf6", stroke: "#fff", strokeWidth: 2 }} />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-          </div>
-        )}
-
         {/* RIGHT COLUMN: SWAP CARD */}
         <div className={`w-full max-w-[480px] ${isProMode ? 'flex-shrink-0' : 'mx-auto'} space-y-4`}>
           {/* Header */}
@@ -732,22 +655,6 @@ export default function SwapView() {
                     </div>
                   </div>
 
-                  {/* MEV Protection */}
-                  <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-[#1f1f2e]">
-                    <div className="flex items-center gap-2">
-                      <ShieldCheck size={16} className={isMevProtected ? "text-[#10b981]" : "text-slate-400"} />
-                      <div>
-                        <div className="text-xs font-bold text-slate-700 dark:text-slate-300">MEV Protection</div>
-                        <div className="text-[10px] text-slate-500 dark:text-[#8a8a9e]">Hide trade from public mempool</div>
-                      </div>
-                    </div>
-                    <button 
-                      onClick={() => setIsMevProtected(!isMevProtected)}
-                      className={`relative w-12 h-6 rounded-full transition-colors cursor-pointer ${isMevProtected ? 'bg-[#10b981]' : 'bg-slate-300 dark:bg-[#1f1f2e]'}`}
-                    >
-                      <div className={`absolute top-1 left-1 w-4 h-4 rounded-full bg-white transition-transform ${isMevProtected ? 'translate-x-6' : ''} shadow-sm`} />
-                    </button>
-                  </div>
                 </div>
               </motion.div>
             )}
@@ -845,41 +752,6 @@ export default function SwapView() {
               </div>
             </div>
 
-            {/* ROUTING PATH (PRO MODE ONLY) */}
-            <AnimatePresence>
-              {isProMode && parsed > 0 && (
-                <motion.div
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: 'auto' }}
-                  exit={{ opacity: 0, height: 0 }}
-                  className="px-4 pb-2 pt-4"
-                >
-                  <div className="flex flex-col gap-3 p-3 rounded-2xl bg-slate-50/50 dark:bg-[#0c0c10]/50 border border-slate-100 dark:border-[#1f1f2e]">
-                    <div className="flex items-center justify-between text-[10px] text-slate-500 dark:text-[#8a8a9e]">
-                      <span className="uppercase font-bold tracking-wider">Best Route</span>
-                      <span className="text-[#10b981] font-bold">Save ~$1.45</span>
-                    </div>
-                    <div className="flex items-center gap-2 font-mono text-xs font-bold">
-                      <div className="flex items-center gap-1.5 bg-white dark:bg-[#13131a] px-2 py-1 rounded-lg border border-slate-200 dark:border-[#1f1f2e] shadow-sm">
-                        <span className="text-slate-900 dark:text-white">{fromToken}</span>
-                      </div>
-                      <span className="text-[#8b5cf6]">→</span>
-                      {fromToken !== 'ARC' && toToken !== 'ARC' && (
-                        <>
-                          <div className="flex items-center gap-1.5 bg-white dark:bg-[#13131a] px-2 py-1 rounded-lg border border-slate-200 dark:border-[#1f1f2e] shadow-sm text-slate-500 dark:text-slate-400">
-                            ARC
-                          </div>
-                          <span className="text-[#8b5cf6]">→</span>
-                        </>
-                      )}
-                      <div className="flex items-center gap-1.5 bg-white dark:bg-[#13131a] px-2 py-1 rounded-lg border border-slate-200 dark:border-[#1f1f2e] shadow-sm">
-                        <span className="text-slate-900 dark:text-white">{toToken}</span>
-                      </div>
-                    </div>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
 
             {/* RATE DETAILS EXPANDABLE */}
             <AnimatePresence>

@@ -13,7 +13,7 @@ export default function Navbar() {
   const {
     activeTab, setActiveTab,
     walletConnected, walletAddress, walletType,
-    balances, connectWallet, disconnectWallet, claimFaucet,
+    balances, connectWallet, disconnectWallet,
     isDarkMode, toggleDarkMode
   } = useAppState();
 
