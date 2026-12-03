@@ -110,8 +110,8 @@ function TradingViewChart({ symbol, timeframe = '60', lines = [], markers = [], 
         container: containerRef.current,
         library_path: '/charting_library/',
         locale: 'en',
-        // Volume bars are on by default, so traders see how much is trading.
-        disabled_features: ['header_symbol_search'],
+        // Volume bars are off by default. Users can add them from Indicators.
+        disabled_features: ['create_volume_indicator_by_default', 'header_symbol_search'],
         enabled_features: ['study_templates'],
         charts_storage_url: 'https://saveload.tradingview.com',
         charts_storage_api_version: '1.1',
