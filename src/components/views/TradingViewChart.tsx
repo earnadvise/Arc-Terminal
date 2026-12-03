@@ -4,21 +4,6 @@ import { useEffect, useRef, memo, useState } from 'react';
 import { useAppState } from '@/context/useAppState';
 import Datafeed from './datafeed';
 
-// Maps Extended's pair names to TradingView symbols
-const TV_SYMBOL_MAP: Record<string, string> = {
-  'BTC-USD':   'Binance:BTCUSDT',
-  'ETH-USD':   'Binance:ETHUSDT',
-  'SOL-USD':   'Binance:SOLUSDT',
-  'SUI-USD':   'Binance:SUIUSDT',
-  'APT-USD':   'Binance:APTUSDT',
-  'XAU-USD':   'TVC:GOLD',
-  'XAG-USD':   'TVC:SILVER',
-  'EUR-USD':   'FX:EURUSD',
-  'HYPE-USD':  'Hyperliquid:HYPE',
-  'ASTER-USD': 'Binance:ASTRUSDT',
-  'LIT-USD':   'Binance:LITUSDT',
-};
-
 interface Props {
   symbol: string;
   timeframe?: string;
@@ -34,66 +19,17 @@ declare global {
 function TradingViewChart({ symbol, timeframe = '60' }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   
-  const { isDarkMode, markets } = useAppState();
+  const { isDarkMode } = useAppState();
   const tvWidgetRef = useRef<any>(null);
 
-  // Never fall back to Bitcoin for a different market: that would show the wrong chart.
-  const base = symbol.replace(/-USD$/, '');
-  const category = markets.find(m => m.symbol === symbol)?.category;
-  const tvSymbol: string | null =
-    TV_SYMBOL_MAP[symbol] ?? (category === 'Crypto' && /^[A-Z][A-Z0-9]*$/.test(base) ? `Binance:${base}USDT` : null);
+  // Every market uses the same Extended data as the price header and the order book.
+  const tvSymbol: string = symbol;
 
 useEffect(() => {
-    if (!containerRef.current || !tvSymbol) return;
+    if (!containerRef.current) return;
     
     // Clear container
     containerRef.current.innerHTML = '';
-
-    const isIframeFallback = tvSymbol.startsWith('TVC:') || tvSymbol.startsWith('FX:');
-    
-
-    if (isIframeFallback) {
-      // Use the standard Iframe Widget for Forex/Commodities
-      const script = document.createElement('script');
-      script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
-      script.type = 'text/javascript';
-      script.async = true;
-      
-      const tvInterval = (() => {
-        switch (timeframe) {
-          case '1m':  return '1';
-          case '5m':  return '5';
-          case '15m': return '15';
-          case '1h':  return '60';
-          case '4h':  return '240';
-          case '1D':  return 'D';
-          default:    return '60';
-        }
-      })();
-
-      script.textContent = JSON.stringify({
-        autosize: true,
-        symbol: tvSymbol,
-        interval: tvInterval,
-        timezone: 'Etc/UTC',
-        theme: isDarkMode ? 'dark' : 'light',
-        style: '1',
-        locale: 'en',
-        backgroundColor: isDarkMode ? '#13131a' : '#ffffff',
-        gridColor: isDarkMode ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.04)',
-        hide_top_toolbar: false,
-        hide_legend: false,
-        hide_side_toolbar: false,
-        allow_symbol_change: false,
-        save_image: false,
-        calendar: false,
-        hide_volume: true,
-        enable_publishing: false,
-        support_host: 'https://www.tradingview.com'
-      });
-      containerRef.current.appendChild(script);
-      return;
-    }
 
     // We dynamically load the scripts if they aren't loaded yet
     const loadScript = (src: string) => {
@@ -117,7 +53,7 @@ useEffect(() => {
       const widgetOptions = {
         symbol: tvSymbol,
         datafeed: Datafeed,
-        interval: timeframe.replace('m', '').replace('h', '60').replace('D', '1D'),
+        interval: ({ '1m': '1', '5m': '5', '15m': '15', '1h': '60', '4h': '240', '1D': '1D' } as Record<string, string>)[timeframe] ?? '60',
         container: containerRef.current,
         library_path: '/charting_library/',
         locale: 'en',
@@ -149,17 +85,6 @@ useEffect(() => {
       }
     };
   }, [tvSymbol, timeframe, isDarkMode]);
-
-  if (!tvSymbol) {
-    return (
-      <div className="w-full h-full flex items-center justify-center rounded-xl border border-dashed border-slate-300 dark:border-[#1f1f2e] p-6 text-center">
-        <div>
-          <p className="text-sm font-bold text-slate-700 dark:text-slate-200">{base} chart is not available yet</p>
-          <p className="mt-1 text-xs text-slate-500 dark:text-[#8a8a9e]">Prices and orders are live from Extended. You can still trade this market.</p>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className={"w-full h-full relative flex flex-col"}>
