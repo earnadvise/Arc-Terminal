@@ -58,6 +58,8 @@ export async function GET() {
         name: m.description || m.assetName || symbol.replace(/-USD$/, ''),
         category: categoryOf(m),
         lastPrice: price,
+        markPrice: num(s.markPrice) || price,
+        indexPrice: num(s.indexPrice) || num(s.markPrice) || price,
         change24h: Number((num(s.dailyPriceChangePercentage) * 100).toFixed(2)),
         volume24h: Math.round(num(s.dailyVolume)),
         openInterest: Math.round(num(s.openInterest)),
