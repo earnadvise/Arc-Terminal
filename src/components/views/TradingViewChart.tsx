@@ -4,9 +4,31 @@ import { useEffect, useRef, memo, useState } from 'react';
 import { useAppState } from '@/context/useAppState';
 import Datafeed from './datafeed';
 
+export interface ChartLine {
+  key: string;
+  price: number;
+  text: string;
+  color: string;
+  dashed?: boolean;
+}
+
+export interface ChartMarker {
+  key: string;
+  time: number; // seconds
+  price: number;
+  side: 'buy' | 'sell';
+  text: string;
+}
+
 interface Props {
   symbol: string;
   timeframe?: string;
+  /** Lines for the user's position and orders. */
+  lines?: ChartLine[];
+  /** The user's own fills, drawn as arrows on the candles. */
+  markers?: ChartMarker[];
+  markPrice?: number;
+  indexPrice?: number;
 }
 
 declare global {
@@ -16,19 +38,50 @@ declare global {
   }
 }
 
-function TradingViewChart({ symbol, timeframe = '60' }: Props) {
+interface Desired {
+  key: string;
+  sig: string;
+  dynamic: boolean;
+  price: number;
+  point: { time: number; price: number };
+  options: Record<string, unknown>;
+}
+
+const TOGGLES_KEY = 'arc_chart_overlays';
+
+function readToggles() {
+  try {
+    const raw = typeof window !== 'undefined' ? localStorage.getItem(TOGGLES_KEY) : null;
+    if (raw) return { mark: false, index: false, trades: true, ...JSON.parse(raw) };
+  } catch { /* ignore */ }
+  return { mark: false, index: false, trades: true };
+}
+
+function TradingViewChart({ symbol, timeframe = '60', lines = [], markers = [], markPrice, indexPrice }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
-  
   const { isDarkMode } = useAppState();
   const tvWidgetRef = useRef<any>(null);
+  const shapes = useRef(new Map<string, { id: unknown; sig: string; price: number }>());
+  const runId = useRef(0);
+  const [ready, setReady] = useState(false);
+  const [toggles, setToggles] = useState(readToggles);
+
+  const setToggle = (name: 'mark' | 'index' | 'trades') => {
+    setToggles((t: { mark: boolean; index: boolean; trades: boolean }) => {
+      const next = { ...t, [name]: !t[name] };
+      try { localStorage.setItem(TOGGLES_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+      return next;
+    });
+  };
 
   // Every market uses the same Extended data as the price header and the order book.
   const tvSymbol: string = symbol;
 
-useEffect(() => {
+  useEffect(() => {
     if (!containerRef.current) return;
-    
-    // Clear container
+    let disposed = false;
+    setReady(false);
+    shapes.current.clear();
     containerRef.current.innerHTML = '';
 
     // We dynamically load the scripts if they aren't loaded yet
@@ -48,7 +101,7 @@ useEffect(() => {
     const initWidget = async () => {
       await loadScript('/charting_library/charting_library.standalone.js');
 
-      if (!window.TradingView) return;
+      if (disposed || !window.TradingView || !containerRef.current) return;
 
       const widgetOptions = {
         symbol: tvSymbol,
@@ -57,7 +110,8 @@ useEffect(() => {
         container: containerRef.current,
         library_path: '/charting_library/',
         locale: 'en',
-        disabled_features: ['create_volume_indicator_by_default', 'header_symbol_search'],
+        // Volume bars are on by default, so traders see how much is trading.
+        disabled_features: ['header_symbol_search'],
         enabled_features: ['study_templates'],
         charts_storage_url: 'https://saveload.tradingview.com',
         charts_storage_api_version: '1.1',
@@ -77,11 +131,15 @@ useEffect(() => {
 
       const widget = new window.TradingView.widget(widgetOptions);
       tvWidgetRef.current = widget;
+      widget.onChartReady(() => { if (!disposed) setReady(true); });
     };
 
     initWidget();
 
     return () => {
+      disposed = true;
+      setReady(false);
+      shapes.current.clear();
       if (tvWidgetRef.current !== null) {
         tvWidgetRef.current.remove();
         tvWidgetRef.current = null;
@@ -89,8 +147,85 @@ useEffect(() => {
     };
   }, [tvSymbol, timeframe, isDarkMode]);
 
+  // Draw the user's position, orders, fills and the optional mark and index lines.
+  const wanted: Desired[] = [];
+  const nowSec = Math.floor(Date.now() / 1000);
+  const lineOptions = (text: string, color: string, dashed?: boolean) => ({
+    shape: 'horizontal_line', lock: true, disableSelection: true, disableSave: true, disableUndo: true, text,
+    overrides: { linecolor: color, linestyle: dashed ? 2 : 0, linewidth: 1, showPrice: true, textcolor: color, horzLabelsAlign: 'right', vertLabelsAlign: 'top', fontsize: 11, bold: true },
+  });
+  for (const l of lines) {
+    if (!(l.price > 0)) continue;
+    wanted.push({ key: `line:${l.key}`, sig: `${l.price}|${l.text}|${l.color}|${l.dashed ? 1 : 0}`, dynamic: false, price: l.price, point: { time: nowSec, price: l.price }, options: lineOptions(l.text, l.color, l.dashed) });
+  }
+  if (toggles.mark && markPrice && markPrice > 0) wanted.push({ key: 'mark', sig: 'mark', dynamic: true, price: markPrice, point: { time: nowSec, price: markPrice }, options: lineOptions('Mark', '#8b5cf6', true) });
+  if (toggles.index && indexPrice && indexPrice > 0) wanted.push({ key: 'index', sig: 'index', dynamic: true, price: indexPrice, point: { time: nowSec, price: indexPrice }, options: lineOptions('Index', '#3b82f6', true) });
+  if (toggles.trades) {
+    for (const m of markers.slice(0, 60)) {
+      const color = m.side === 'buy' ? '#10b981' : '#ef4444';
+      wanted.push({
+        key: `fill:${m.key}`, sig: `${m.time}|${m.price}|${m.side}`, dynamic: false, price: m.price, point: { time: m.time, price: m.price },
+        options: { shape: m.side === 'buy' ? 'arrow_up' : 'arrow_down', lock: true, disableSelection: true, disableSave: true, disableUndo: true, text: m.text, overrides: { arrowColor: color, color, showLabel: true, fontsize: 10 } },
+      });
+    }
+  }
+  const signature = wanted.map(w => `${w.key}=${w.sig}${w.dynamic ? `@${w.price}` : ''}`).join(';');
+
+  useEffect(() => {
+    const widget = tvWidgetRef.current;
+    if (!ready || !widget) return;
+    const run = ++runId.current;
+    (async () => {
+      let chart: any;
+      try { chart = widget.activeChart(); } catch { return; }
+      const keep = new Set(wanted.map(w => w.key));
+      for (const [key, rec] of Array.from(shapes.current.entries())) {
+        if (!keep.has(key)) {
+          try { chart.removeEntity(rec.id); } catch { /* already gone */ }
+          shapes.current.delete(key);
+        }
+      }
+      for (const w of wanted) {
+        if (run !== runId.current) return; // a newer update replaced this one
+        const existing = shapes.current.get(w.key);
+        if (existing && existing.sig === w.sig) {
+          if (w.dynamic && existing.price !== w.price) {
+            try {
+              chart.getShapeById(existing.id).setPoints([w.point]);
+              existing.price = w.price;
+            } catch {
+              try { chart.removeEntity(existing.id); } catch { /* ignore */ }
+              shapes.current.delete(w.key);
+            }
+          }
+          if (shapes.current.has(w.key)) continue;
+        } else if (existing) {
+          try { chart.removeEntity(existing.id); } catch { /* ignore */ }
+          shapes.current.delete(w.key);
+        }
+        try {
+          const id = await chart.createShape(w.point, w.options);
+          if (run !== runId.current) { try { chart.removeEntity(id); } catch { /* ignore */ } return; }
+          shapes.current.set(w.key, { id, sig: w.sig, price: w.price });
+        } catch {
+          // A drawing that cannot be made must never break the chart.
+        }
+      }
+    })();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, signature]);
+
+  const pill = (active: boolean) =>
+    `px-2 py-0.5 rounded-md text-[10px] font-bold border transition-colors ${active ? 'bg-[#e5c07b]/15 text-[#e5c07b] border-[#e5c07b]/40' : 'bg-transparent text-slate-500 dark:text-[#8a8a9e] border-slate-200 dark:border-[#1f1f2e] hover:text-slate-800 dark:hover:text-white'}`;
+
   return (
     <div className={"w-full h-full relative flex flex-col"}>
+      <div className="flex items-center gap-1.5 px-2 pb-1">
+        <span className="text-[10px] uppercase tracking-wide text-slate-500 dark:text-[#8a8a9e] mr-1">Chart lines</span>
+        <button type="button" onClick={() => setToggle('mark')} className={pill(toggles.mark)}>Mark</button>
+        <button type="button" onClick={() => setToggle('index')} className={pill(toggles.index)}>Index</button>
+        <button type="button" onClick={() => setToggle('trades')} className={pill(toggles.trades)}>My trades</button>
+      </div>
       <div
         className="tradingview-widget-container w-full flex-grow rounded-xl overflow-hidden"
         ref={containerRef}

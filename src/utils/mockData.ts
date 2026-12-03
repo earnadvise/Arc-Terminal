@@ -3,6 +3,8 @@ export interface Market {
   name: string;
   category: 'Crypto' | 'Stocks' | 'Commodities' | 'Forex';
   lastPrice: number;
+  markPrice?: number;
+  indexPrice?: number;
   prevPrice: number;
   change24h: number;
   volume24h: number;

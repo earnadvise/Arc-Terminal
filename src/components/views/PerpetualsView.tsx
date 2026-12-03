@@ -3,11 +3,24 @@
 import React, { useState, useRef } from 'react';
 import { useAppState } from '@/context/useAppState';
 import { toPng } from 'html-to-image';
-import TradingViewChart from './TradingViewChart';
+import TradingViewChart, { type ChartLine, type ChartMarker } from './TradingViewChart';
 import { Search, Scale, CircleAlert, ShieldCheck, Loader2 } from 'lucide-react';
 import { useExtendedContext } from '@/lib/extended/ExtendedContext';
 import type { DepositQuote } from '@/lib/extended/funding';
 import { orderCostPerUnit } from '@/lib/extended/config';
+// Counts down to the next funding payment, using the time Extended reports.
+function FundingCountdown({ target }: { target: number }) {
+  const [now, setNow] = useState(() => Date.now());
+  React.useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  if (!target || target <= 0) return <>--:--:--</>;
+  const left = Math.max(0, Math.floor((target - now) / 1000));
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return <>{pad(Math.floor(left / 3600))}:{pad(Math.floor((left % 3600) / 60))}:{pad(left % 60)}</>;
+}
+
 export default function PerpetualsView() {
   const {
     markets,
@@ -228,6 +241,28 @@ export default function PerpetualsView() {
   }
   const [showMarketDropdown, setShowMarketDropdown] = useState(false);
 
+  // What to draw on the chart for this market: the user's position, orders and fills.
+  const chartLines: ChartLine[] = [];
+  const fmtPx = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 6 });
+  const chartPosition = positions.find(p => p.symbol === activePair.symbol);
+  if (chartPosition) {
+    const long = chartPosition.side === 'LONG';
+    chartLines.push({ key: 'entry', price: chartPosition.entryPrice, color: long ? '#10b981' : '#ef4444', text: `${chartPosition.side} ${fmtPx(chartPosition.size)} entry` });
+    if (chartPosition.liqPrice > 0) chartLines.push({ key: 'liq', price: chartPosition.liqPrice, color: '#f59e0b', dashed: true, text: 'Liquidation' });
+  }
+  for (const o of openOrders.filter(o => o.symbol === activePair.symbol)) {
+    if (o.type === 'TPSL') {
+      if (o.tpPrice) chartLines.push({ key: `tp-${o.id}`, price: o.tpPrice, color: '#10b981', dashed: true, text: 'Take profit' });
+      if (o.slPrice) chartLines.push({ key: `sl-${o.id}`, price: o.slPrice, color: '#ef4444', dashed: true, text: 'Stop loss' });
+    } else if (o.price > 0) {
+      chartLines.push({ key: `ord-${o.id}`, price: o.price, color: o.side === 'BUY' ? '#10b981' : '#ef4444', dashed: true, text: `${o.type === 'LIMIT' ? 'Limit' : 'Order'} ${o.side === 'BUY' ? 'buy' : 'sell'} ${fmtPx(o.amount)}` });
+    }
+  }
+  const chartMarkers: ChartMarker[] = ext.fills
+    .filter(f => f.market === activePair.symbol && f.price > 0)
+    .slice(0, 60)
+    .map(f => ({ key: f.key, time: Math.floor(f.time / 1000), price: f.price, side: f.side === 'BUY' ? 'buy' as const : 'sell' as const, text: `${f.side === 'BUY' ? 'Buy' : 'Sell'} ${fmtPx(f.qty)}` }));
+
   return (
     <main className="w-full mx-auto flex flex-col pt-1 min-h-screen bg-slate-50 dark:bg-[#08080a] text-slate-900 dark:text-white">
       {/* --- TICKER TAPE (Aster Style) --- */}
@@ -335,10 +370,11 @@ export default function PerpetualsView() {
               </div>
             </div>
             {[
-              { label: 'Index Price', value: (activePair.lastPrice * 1.0001).toLocaleString(undefined, { minimumFractionDigits: 2 }) },
+              { label: 'Mark Price', value: (activePair.markPrice ?? activePair.lastPrice).toLocaleString(undefined, { minimumFractionDigits: 2 }) },
+              { label: 'Index Price', value: (activePair.indexPrice ?? activePair.lastPrice).toLocaleString(undefined, { minimumFractionDigits: 2 }) },
               { label: '24h Vol',  value: `$${(activePair.volume24h / 1e6).toFixed(2)}M` },
               { label: 'Open Interest', value: `$${(activePair.openInterest / 1e6).toFixed(2)}M` },
-              { label: 'Funding / Countdown', value: '0.0051%', extra: '02:45:10', color: 'text-[#e5c07b]' },
+              { label: 'Funding (1h) / Countdown', value: `${(activePair.fundingRate * 100).toFixed(4)}%`, extra: <FundingCountdown target={activePair.nextFundingTime} />, color: 'text-[#e5c07b]' },
             ].map((stat: any) => (
               <div key={stat.label}>
                 <div className="flex items-center gap-1.5">
@@ -377,7 +413,7 @@ export default function PerpetualsView() {
               </div>
             </div>
             <div className="flex-1 w-full h-full relative" id="tv_chart_container">
-              <TradingViewChart symbol={activePair.symbol} timeframe={timeframe} />
+              <TradingViewChart symbol={activePair.symbol} timeframe={timeframe} lines={chartLines} markers={chartMarkers} markPrice={activePair.markPrice} indexPrice={activePair.indexPrice} />
             </div>
           </div>
         </div>
