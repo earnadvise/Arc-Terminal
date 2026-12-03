@@ -52,9 +52,9 @@ const TOGGLES_KEY = 'arc_chart_overlays';
 function readToggles() {
   try {
     const raw = typeof window !== 'undefined' ? localStorage.getItem(TOGGLES_KEY) : null;
-    if (raw) return { mark: false, index: false, trades: true, ...JSON.parse(raw) };
+    if (raw) return { mark: false, index: false, trades: false, ...JSON.parse(raw) };
   } catch { /* ignore */ }
-  return { mark: false, index: false, trades: true };
+  return { mark: false, index: false, trades: false };
 }
 
 function TradingViewChart({ symbol, timeframe = '60', lines = [], markers = [], markPrice, indexPrice }: Props) {
