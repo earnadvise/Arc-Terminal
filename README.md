@@ -1,67 +1,67 @@
-# ArcTerminalAI
+<h1 align="center">ArcTerminalAI</h1>
 
-A USDC-native trading and money app on Arc. Trade perpetuals, swap, bridge, earn and send escrow payments from one screen, with your own wallet signing every action. We hold no user funds.
+<p align="center">
+  A USDC-native trading and money terminal on Arc.<br/>
+  Perpetuals, swap, bridge, earn and escrow payments in one self-custodial app.
+</p>
 
-[![Live app](https://img.shields.io/badge/Web_App-arcterminalai.xyz-01C38E?style=for-the-badge)](https://arcterminalai.xyz)
-[![X](https://img.shields.io/badge/Follow-@arcterminalai-0052FF?style=for-the-badge&logo=x)](https://x.com/arcterminalai)
+<p align="center">
+  <a href="https://arcterminalai.xyz"><img alt="Live app" src="https://img.shields.io/badge/App-arcterminalai.xyz-01C38E?style=flat-square"></a>
+  <a href="https://x.com/arcterminalai"><img alt="X" src="https://img.shields.io/badge/X-@arcterminalai-0052FF?style=flat-square&logo=x"></a>
+  <img alt="Network" src="https://img.shields.io/badge/Network-Arc_Mainnet-0A786A?style=flat-square">
+</p>
 
-Live: https://arcterminalai.xyz
+## Overview
 
-## What it does
+ArcTerminalAI brings the main things a USDC user does on Arc into one screen. Every action is signed by the user's own wallet. ArcTerminalAI does not hold user funds and does not run a liquidity pool.
 
-**Perpetuals (powered by Extended)**
-- Trade perpetuals on Extended's order book. Orders are signed in your browser, and Extended fills them.
-- Deposit USDC from Arc and withdraw back to Arc from inside the app.
-- Market and limit orders, take profit and stop loss (when opening a position and on open positions), live positions and PnL, open orders, trade history, and a real order book and recent trades.
-- Markets and prices are Extended's own, with leverage up to each market's maximum.
-- Orders carry our builder code, so we earn a builder fee on volume routed through the app. The fee is part of the order you sign.
+Live at **https://arcterminalai.xyz**
 
-**Swap**
-- Circle App Kit swaps for USDC, EURC and cirBTC on Arc.
-- Other tokens are routed through the LI.FI aggregator. If no route exists, the app says so.
+## Features
 
-**Bridge**
-- Circle App Kit fast transfers (CCTP) between Arc and Ethereum, Base, Arbitrum, Optimism, Polygon and Avalanche. Circle delivers the USDC on the destination chain, so no gas is needed there.
+| Area | What you can do |
+|---|---|
+| **Perpetuals** | Trade perpetual markets on Extended's order book with market and limit orders, take profit and stop loss, live positions and PnL, a live order book and trades, and full trade history. Deposit USDC from Arc and withdraw back to Arc without leaving the app. |
+| **Swap** | Swap USDC, EURC and cirBTC on Arc with Circle App Kit. Other tokens are routed through the LI.FI aggregator. |
+| **Bridge** | Move USDC between Arc and Ethereum, Base, Arbitrum, Optimism, Polygon and Avalanche with Circle App Kit fast transfers (CCTP). |
+| **Earn** | Browse and use live USDC vaults on Arc through Circle's Earn kit. |
+| **SafePay** | Lock USDC in an onchain escrow for a receiver, then release or cancel it. |
+| **Arc AI** | A chat assistant for balances, positions, market prices and swap commands. Every action is confirmed in the user's wallet. |
+| **Portfolio** | One view of the wallet, cross-chain USDC and the trading account, with a history of swaps and fills. |
+| **Referrals** | Invite links with daily USDC rewards. See the [program details](docs/REFERRALS.md). |
 
-**Earn**
-- Browse and use live USDC vaults on Arc through Circle's Earn kit. Yields come from the vaults themselves and can change.
+## How it works
 
-**SafePay**
-- Lock USDC in an onchain escrow for a receiver, then release or cancel it.
-
-**Arc AI**
-- A chat assistant for balances, open positions, market prices and swap commands. Every action is confirmed in your own wallet.
-
-**Portfolio and History**
-- One view of your wallet, your cross-chain USDC and your Extended account, plus a history of swaps and perps fills.
-- Builder accounts also see a Builder Rewards panel.
-
-**Referrals**
-- Referrers earn 40% of our builder fee on their referrals' trades, tracked live and paid daily in USDC on Arc once they reach $5. Documentation: [docs/REFERRALS.md](docs/REFERRALS.md).
+- **Self-custody.** Users connect their own wallet. Transactions and orders are signed by that wallet, and the trading key is derived from the user's own signature and kept in the browser.
+- **Liquidity from Extended.** Perpetual orders are placed on Extended's order book. Markets and prices shown in the app are Extended's.
+- **Circle infrastructure.** USDC is used for gas, collateral and payouts on Arc. Bridging, swaps and yield use Circle App Kit and the Earn kit.
+- **Builder model.** Orders carry a builder code, so the app earns a builder fee on routed volume. The fee is part of the order the user signs.
 
 ## Circle products used
 
-- **USDC on Arc:** gas, collateral, payouts and the base asset of the app.
-- **Circle App Kit:** bridging (CCTP fast transfers) and swaps.
-- **Circle Earn kit:** yield vaults on Arc.
-- **Unified balance kit:** cross-chain USDC balances.
-- **EURC:** supported in swaps.
+- USDC on Arc
+- Circle App Kit (bridge and swap, CCTP)
+- Circle Earn kit
+- Unified balance kit
+- EURC
 
-## Safety and regions
+## Security and compliance
 
-- Self-custodial. Your wallet signs every action, and your trading key is derived from your own signature and kept in your browser.
-- Perpetuals are blocked for visitors from regions that Extended restricts (including the US, UK and Canada). Other features are available more widely.
+- Security reports: see [SECURITY.md](SECURITY.md).
+- Perpetual trading is not available in regions restricted by Extended, including the United States, United Kingdom and Canada.
 - Perpetuals carry a high risk of loss. Nothing in this app is financial advice.
 
 ## Contracts (Arc Mainnet)
 
-- **ArcSafePay (escrow):** [`0xCA51920257DD503150F3eF9a3fE4a34B2176C866`](https://explorer.arc.io/address/0xCA51920257DD503150F3eF9a3fE4a34B2176C866)
+| Contract | Address |
+|---|---|
+| ArcSafePay (escrow) | [`0xCA51920257DD503150F3eF9a3fE4a34B2176C866`](https://explorer.arc.io/address/0xCA51920257DD503150F3eF9a3fE4a34B2176C866) |
 
-Perps are settled on Extended, so there is no perps contract of ours to audit.
+Perpetuals settle on Extended, so there is no perpetuals contract to audit in this repository.
 
-## Development
+## Getting started
 
-Prerequisites: Node.js 20 or later.
+Requires Node.js 20 or later.
 
 ```bash
 git clone https://github.com/earnadvise/Arc-Terminal.git
@@ -70,26 +70,13 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. To build for production, run `npm run build`.
-
-### Environment variables
-
-None are needed to run the app locally. The server features below read these. Never commit their values.
-
-| Name | Purpose |
-|---|---|
-| `NEXT_PUBLIC_EXTENDED_BUILDER_ID` | Optional. Builder code used on perps orders (a default is built in). |
-| `NEXT_PUBLIC_EXTENDED_BUILDER_FEE` | Optional. Builder fee rate on perps orders. |
-| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Redis storage for referrals (Upstash). The `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` names also work. |
-| `EXTENDED_BUILDER_API_KEY` | Builder account key used by the daily referral job. Server only. |
-| `CRON_SECRET` | Protects the daily referral job. Server only. |
-| `REFERRAL_PAYOUT_PRIVATE_KEY` | Payout wallet for referral rewards. Server only, keep its balance small. |
-| `REFERRAL_PAYOUTS_LIVE` | Set to `true` to send real payouts. Without it the job is a dry run. |
-| `REFERRAL_PAYOUTS_PAUSED` | Set to `true` to stop all payouts. |
-| `REFERRAL_DAILY_CAP_USDC` | Optional. Daily payout cap (default 200). |
-
-The Extended proxy must run in a region Extended allows. On Vercel, set the Function Region accordingly.
+Open http://localhost:3000. Run `npm run build` for a production build.
 
 ## Tech stack
 
-Next.js, React, TypeScript, ethers, Circle App Kit, Upstash Redis.
+Next.js, React, TypeScript, ethers, Circle App Kit.
+
+## Links
+
+- App: https://arcterminalai.xyz
+- X: https://x.com/arcterminalai
