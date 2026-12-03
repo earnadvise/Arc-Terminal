@@ -143,7 +143,7 @@ export default function ArcSafePayView() {
         } catch (e) {}
       }
 
-      addNotification('success', 'SafePay Created', 'Your funds are securely locked in escrow.', receipt.hash);
+      addNotification('success', 'SafePay Created', 'Your USDC is locked in the SafePay escrow until you release or cancel it.', receipt.hash);
       
       const newPayment: Payment = {
         id: paymentIdStr,

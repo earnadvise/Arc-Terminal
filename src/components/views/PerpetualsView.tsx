@@ -69,6 +69,36 @@ export default function PerpetualsView() {
   const [inputSize, setInputSize] = useState<string>('1.0');
   const [activeBottomTab, setActiveBottomTab] = useState<'Positions' | 'OpenOrders' | 'TradeHistory'>('Positions');
   const [activeOrderbookTab, setActiveOrderbookTab] = useState<'OrderBook'|'RecentTrades'>('OrderBook');
+  const [depth, setDepth] = useState<{ bids: { price: string; qty: string }[]; asks: { price: string; qty: string }[]; trades: { id: string; side: string; time: number; price: string; qty: string }[] } | null>(null);
+  const [depthFailed, setDepthFailed] = useState(false);
+  // Real order book and recent trades for the selected market, straight from Extended.
+  React.useEffect(() => {
+    let cancelled = false;
+    setDepth(null);
+    setDepthFailed(false);
+    const load = async () => {
+      try {
+        const res = await fetch(`/api/depth?market=${encodeURIComponent(activePair.symbol)}`);
+        if (!res.ok) throw new Error('depth');
+        const data = await res.json();
+        if (!cancelled) { setDepth(data); setDepthFailed(false); }
+      } catch {
+        if (!cancelled) setDepthFailed(true);
+      }
+    };
+    void load();
+    const timer = setInterval(load, 2000);
+    return () => { cancelled = true; clearInterval(timer); };
+  }, [activePair.symbol]);
+  const fmtQty = (n: number | string) => Number(n).toLocaleString(undefined, { maximumFractionDigits: 4 });
+  const withTotals = (rows: { price: string; qty: string }[]) => {
+    let run = 0;
+    return rows.map(r => { run += Number(r.qty); return { price: r.price, qty: Number(r.qty), total: run }; });
+  };
+  const bidRows = withTotals(depth?.bids ?? []);
+  const askRows = withTotals(depth?.asks ?? []);
+  const depthMax = Math.max(1e-9, bidRows[bidRows.length - 1]?.total ?? 0, askRows[askRows.length - 1]?.total ?? 0);
+  const spread = depth && depth.bids[0] && depth.asks[0] ? (Number(depth.asks[0].price) - Number(depth.bids[0].price)).toLocaleString(undefined, { maximumFractionDigits: 6 }) : null;
   const [showLeverageDropdown, setShowLeverageDropdown] = useState(false);
   const [tpPrice, setTpPrice] = useState<string>('');
   const [slPrice, setSlPrice] = useState<string>('');
@@ -352,49 +382,80 @@ export default function PerpetualsView() {
           </div>
         </div>
 
-        {/* MIDDLE COLUMN: Orderbook (Visual Mockup for Pro layout) */}
+        {/* MIDDLE COLUMN: real order book and recent trades from Extended */}
         <div className="w-[280px] bg-white dark:bg-[#121216] border border-slate-200 dark:border-[#1e1e24] flex flex-col shrink-0">
           <div className="flex items-center gap-4 px-3 pt-2 border-b border-slate-200 dark:border-[#1e1e24]">
             <button onClick={() => setActiveOrderbookTab('OrderBook')} className={`text-xs font-semibold border-b-2 py-1 transition-colors ${activeOrderbookTab === 'OrderBook' ? 'border-[#e5c07b] text-[#e5c07b]' : 'border-transparent text-slate-500 dark:text-[#8a8a9e] hover:text-slate-900 dark:text-white'}`}>Order Book</button>
             <button onClick={() => setActiveOrderbookTab('RecentTrades')} className={`text-xs font-semibold border-b-2 py-1 transition-colors ${activeOrderbookTab === 'RecentTrades' ? 'border-[#e5c07b] text-[#e5c07b]' : 'border-transparent text-slate-500 dark:text-[#8a8a9e] hover:text-slate-900 dark:text-white'}`}>Recent Trades</button>
           </div>
-          <div className="grid grid-cols-3 text-[10px] font-bold text-slate-500 dark:text-[#8a8a9e] px-3 py-2 uppercase">
-            <span>Price</span>
-            <span className="text-right">Qty</span>
-            <span className="text-right">Total</span>
-          </div>
-          <div className="flex-1 overflow-hidden flex flex-col relative text-[11px] number-mono">
-            {/* Asks (Red) */}
-            <div className="flex-1 flex flex-col-reverse overflow-hidden px-1">
-              {[...Array(12)].map((_, i) => (
-                <div key={`ask-${i}`} className="grid grid-cols-3 px-2 py-0.5 relative hover:bg-slate-200 dark:hover:bg-slate-200 dark:bg-[#1f1f2e]">
-                   <div className="absolute top-0 right-0 h-full bg-[#ef4444]/10" style={{ width: `${(i * 7 + 20) % 100}%` }} />
-                   <span className="text-[#ef4444] relative z-10">{(activePair.lastPrice * (1 + (12-i)*0.0001)).toFixed(2)}</span>
-                   <span className="text-slate-900 dark:text-white text-right relative z-10">{((i * 0.37) % 2 + 0.1).toFixed(3)}</span>
-                   <span className="text-slate-500 dark:text-[#8a8a9e] text-right relative z-10">{((12 - i) * 1.5 + 2).toFixed(3)}</span>
+          {activeOrderbookTab === 'OrderBook' ? (
+            <>
+              <div className="grid grid-cols-3 text-[10px] font-bold text-slate-500 dark:text-[#8a8a9e] px-3 py-2 uppercase">
+                <span>Price</span>
+                <span className="text-right">Qty</span>
+                <span className="text-right">Total</span>
+              </div>
+              {!depth ? (
+                <div className="flex-1 flex items-center justify-center text-[11px] text-slate-500 dark:text-[#8a8a9e] px-4 text-center">
+                  {depthFailed ? 'Order book is unavailable right now.' : 'Loading the order book...'}
                 </div>
-              ))}
-            </div>
-            
-            {/* Spread / Mark Price */}
-            <div className="flex items-center gap-2 py-2 px-3 my-1 bg-slate-200 dark:bg-[#1f1f2e]/50 border-y border-slate-200 dark:border-[#1e1e24]">
-               <span className={`text-lg font-black ${activePair.change24h >= 0 ? 'text-[#10b981]' : 'text-[#ef4444]'}`}>
-                 {activePair.lastPrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-               </span>
-            </div>
-
-            {/* Bids (Green) */}
-            <div className="flex-1 overflow-hidden px-1">
-              {[...Array(12)].map((_, i) => (
-                <div key={`bid-${i}`} className="grid grid-cols-3 px-2 py-0.5 relative hover:bg-slate-200 dark:hover:bg-slate-200 dark:bg-[#1f1f2e]">
-                   <div className="absolute top-0 right-0 h-full bg-[#10b981]/10" style={{ width: `${(i * 11 + 30) % 100}%` }} />
-                   <span className="text-[#10b981] relative z-10">{(activePair.lastPrice * (1 - (i+1)*0.0001)).toFixed(2)}</span>
-                   <span className="text-slate-900 dark:text-white text-right relative z-10">{((i * 0.43) % 2 + 0.1).toFixed(3)}</span>
-                   <span className="text-slate-500 dark:text-[#8a8a9e] text-right relative z-10">{((i + 1) * 1.5 + 1).toFixed(3)}</span>
+              ) : (
+                <div className="flex-1 overflow-hidden flex flex-col relative text-[11px] number-mono">
+                  <div className="flex-1 flex flex-col-reverse overflow-hidden px-1">
+                    {askRows.map(r => (
+                      <div key={`ask-${r.price}`} className="grid grid-cols-3 px-2 py-0.5 relative hover:bg-slate-200 dark:hover:bg-[#1f1f2e]">
+                        <div className="absolute top-0 right-0 h-full bg-[#ef4444]/10" style={{ width: `${(r.total / depthMax) * 100}%` }} />
+                        <span className="text-[#ef4444] relative z-10">{r.price}</span>
+                        <span className="text-slate-900 dark:text-white text-right relative z-10">{fmtQty(r.qty)}</span>
+                        <span className="text-slate-500 dark:text-[#8a8a9e] text-right relative z-10">{fmtQty(r.total)}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex items-center justify-between gap-2 py-2 px-3 my-1 bg-slate-200 dark:bg-[#1f1f2e]/50 border-y border-slate-200 dark:border-[#1e1e24]">
+                    <span className={`text-lg font-black ${activePair.change24h >= 0 ? 'text-[#10b981]' : 'text-[#ef4444]'}`}>
+                      {activePair.lastPrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    </span>
+                    {spread !== null && <span className="text-[10px] text-slate-500 dark:text-[#8a8a9e]">Spread {spread}</span>}
+                  </div>
+                  <div className="flex-1 overflow-hidden px-1">
+                    {bidRows.map(r => (
+                      <div key={`bid-${r.price}`} className="grid grid-cols-3 px-2 py-0.5 relative hover:bg-slate-200 dark:hover:bg-[#1f1f2e]">
+                        <div className="absolute top-0 right-0 h-full bg-[#10b981]/10" style={{ width: `${(r.total / depthMax) * 100}%` }} />
+                        <span className="text-[#10b981] relative z-10">{r.price}</span>
+                        <span className="text-slate-900 dark:text-white text-right relative z-10">{fmtQty(r.qty)}</span>
+                        <span className="text-slate-500 dark:text-[#8a8a9e] text-right relative z-10">{fmtQty(r.total)}</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              ))}
-            </div>
-          </div>
+              )}
+            </>
+          ) : (
+            <>
+              <div className="grid grid-cols-3 text-[10px] font-bold text-slate-500 dark:text-[#8a8a9e] px-3 py-2 uppercase">
+                <span>Price</span>
+                <span className="text-right">Qty</span>
+                <span className="text-right">Time</span>
+              </div>
+              <div className="flex-1 overflow-y-auto px-1 text-[11px] number-mono">
+                {!depth ? (
+                  <div className="h-full flex items-center justify-center text-[11px] text-slate-500 dark:text-[#8a8a9e] px-4 text-center">
+                    {depthFailed ? 'Trades are unavailable right now.' : 'Loading trades...'}
+                  </div>
+                ) : depth.trades.length === 0 ? (
+                  <div className="h-full flex items-center justify-center text-[11px] text-slate-500 dark:text-[#8a8a9e] px-4 text-center">No recent trades.</div>
+                ) : (
+                  depth.trades.map(t => (
+                    <div key={t.id} className="grid grid-cols-3 px-2 py-0.5">
+                      <span className={t.side === 'BUY' ? 'text-[#10b981]' : 'text-[#ef4444]'}>{t.price}</span>
+                      <span className="text-slate-900 dark:text-white text-right">{fmtQty(Number(t.qty))}</span>
+                      <span className="text-slate-500 dark:text-[#8a8a9e] text-right">{new Date(t.time).toLocaleTimeString([], { hour12: false })}</span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </>
+          )}
         </div>
 
         {/* RIGHT COLUMN: Order Entry */}
