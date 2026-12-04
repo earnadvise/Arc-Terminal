@@ -103,6 +103,11 @@ function TradingViewChart({ symbol, timeframe = '60', lines = [], markers = [], 
 
       if (disposed || !window.TradingView || !containerRef.current) return;
 
+      // The chart remembers its theme in the browser. Set it first so a light theme saved earlier
+      // can never override the site's current mode.
+      const mode = isDarkMode ? 'dark' : 'light';
+      try { localStorage.setItem('tradingview.current_theme.name', mode); } catch { /* ignore */ }
+
       const widgetOptions = {
         symbol: tvSymbol,
         datafeed: Datafeed,
@@ -119,7 +124,7 @@ function TradingViewChart({ symbol, timeframe = '60', lines = [], markers = [], 
         user_id: 'public_user_id',
         fullscreen: false,
         autosize: true,
-        theme: isDarkMode ? 'Dark' : 'Light',
+        theme: mode,
         overrides: {
           'paneProperties.background': isDarkMode ? '#13131a' : '#ffffff',
           'paneProperties.backgroundType': 'solid',
@@ -131,7 +136,18 @@ function TradingViewChart({ symbol, timeframe = '60', lines = [], markers = [], 
 
       const widget = new window.TradingView.widget(widgetOptions);
       tvWidgetRef.current = widget;
-      widget.onChartReady(() => { if (!disposed) setReady(true); });
+      widget.onChartReady(async () => {
+        if (disposed) return;
+        // Apply the mode again once the chart exists, and force the pane background to match the page.
+        try { await widget.changeTheme(mode); } catch { /* the theme option already set it */ }
+        try {
+          widget.applyOverrides({
+            'paneProperties.background': isDarkMode ? '#13131a' : '#ffffff',
+            'paneProperties.backgroundType': 'solid',
+          });
+        } catch { /* ignore */ }
+        if (!disposed) setReady(true);
+      });
     };
 
     initWidget();
