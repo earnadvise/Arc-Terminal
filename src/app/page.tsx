@@ -14,6 +14,7 @@ import ArcSafePayView from '@/components/views/ArcSafePayView';
 import AgentsView     from '@/components/views/AgentsView';
 import PortfolioView  from '@/components/views/PortfolioView';
 import EarnView       from '@/components/views/EarnView';
+import StatsView from '@/components/views/StatsView';
 import ReferView      from '@/components/views/ReferView';
 
 import { Info, CheckCircle2, AlertTriangle, XCircle, X } from 'lucide-react';
@@ -34,6 +35,7 @@ export default function Home() {
       case 'Portfolio':  return <PortfolioView />;
       case 'Earn':       return <EarnView />;
       case 'Refer':      return <ReferView />;
+      case 'Stats':      return <StatsView />;
       default:           return <LandingView />;
     }
   };

@@ -5,7 +5,7 @@ import { useAppState, AppTab } from '@/context/useAppState';
 import {
   Wallet, Coins, ChevronDown, LogOut, ShieldAlert,
   Home as HomeIcon, Activity, Compass, History as HistIcon,
-  ArrowLeftRight, Network, Vault as VaultIcon, Bot, Link as LinkIcon, DollarSign, Gift
+  ArrowLeftRight, Network, Vault as VaultIcon, Bot, Link as LinkIcon, DollarSign, Gift, Gauge
 , Sun, Moon } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -34,6 +34,7 @@ export default function Navbar() {
     { id: 'History',    label: 'History',    icon: <HistIcon size={15} /> },
     { id: 'SafePay',    label: 'SafePay',    icon: <Bot size={15} /> },
     { id: 'Agents',     label: 'Arc AI',     icon: <Bot size={15} /> },
+    { id: 'Stats',      label: 'Stats',      icon: <Gauge size={15} /> },
   ];
 
 
