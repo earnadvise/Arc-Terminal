@@ -21,7 +21,7 @@ Live at **https://arcterminalai.xyz**
 
 | Area | What you can do |
 |---|---|
-| **Perpetuals** | Trade perpetual markets on Extended's order book with market and limit orders, take profit and stop loss, live positions and PnL, a live order book and trades, and full trade history. Deposit USDC from Arc and withdraw back to Arc without leaving the app. |
+| **Perpetuals** | Trade perpetual markets on Extended's order book with market and limit orders, take profit and stop loss (including draggable lines on the chart), a full-screen chart mode, favourite markets, live positions and PnL, a live order book and trades, and full trade history. Margin is cross, as on Extended. Deposit USDC from Arc and withdraw back to Arc without leaving the app. |
 | **Swap** | Swap USDC, EURC and cirBTC on Arc with Circle App Kit. Other tokens are routed through the LI.FI aggregator. |
 | **Bridge** | Move USDC between Arc and Ethereum, Base, Arbitrum, Optimism, Polygon and Avalanche with Circle App Kit fast transfers (CCTP). |
 | **Earn** | Browse and use live USDC vaults on Arc through Circle's Earn kit. |

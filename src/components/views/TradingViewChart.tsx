@@ -20,6 +20,12 @@ export interface ChartMarker {
   text: string;
 }
 
+export interface ChartDraft {
+  tp?: number;
+  sl?: number;
+  onChange: (next: { tp?: number; sl?: number }) => void;
+}
+
 interface Props {
   symbol: string;
   timeframe?: string;
@@ -29,6 +35,8 @@ interface Props {
   markers?: ChartMarker[];
   markPrice?: number;
   indexPrice?: number;
+  /** Draggable take profit and stop loss lines for a position the user is editing. */
+  draft?: ChartDraft;
 }
 
 declare global {
@@ -57,12 +65,15 @@ function readToggles() {
   return { mark: false, index: false, trades: false };
 }
 
-function TradingViewChart({ symbol, timeframe = '60', lines = [], markers = [], markPrice, indexPrice }: Props) {
+function TradingViewChart({ symbol, timeframe = '60', lines = [], markers = [], markPrice, indexPrice, draft }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const { isDarkMode } = useAppState();
   const tvWidgetRef = useRef<any>(null);
   const shapes = useRef(new Map<string, { id: unknown; sig: string; price: number }>());
   const runId = useRef(0);
+  const draftRef = useRef<ChartDraft | undefined>(draft);
+  draftRef.current = draft;
+  const unsubRef = useRef<(() => void) | null>(null);
   const [ready, setReady] = useState(false);
   const [toggles, setToggles] = useState(readToggles);
 
@@ -146,6 +157,23 @@ function TradingViewChart({ symbol, timeframe = '60', lines = [], markers = [], 
             'paneProperties.backgroundType': 'solid',
           });
         } catch { /* ignore */ }
+        // Report where the user drops a draggable line.
+        try {
+          const onDrawing = (id: unknown, type: string) => {
+            if (type !== 'move' && type !== 'points_changed') return;
+            const d = draftRef.current;
+            if (!d) return;
+            for (const [key, rec] of Array.from(shapes.current.entries())) {
+              if (rec.id !== id || !key.startsWith('draft:')) continue;
+              try {
+                const price = Number(widget.activeChart().getShapeById(id).getPoints()[0].price);
+                if (Number.isFinite(price) && price > 0) d.onChange(key === 'draft:tp' ? { tp: price } : { sl: price });
+              } catch { /* ignore */ }
+            }
+          };
+          widget.subscribe('drawing_event', onDrawing);
+          unsubRef.current = () => { try { widget.unsubscribe('drawing_event', onDrawing); } catch { /* ignore */ } };
+        } catch { /* dragging is optional */ }
         if (!disposed) setReady(true);
       });
     };
@@ -154,6 +182,8 @@ function TradingViewChart({ symbol, timeframe = '60', lines = [], markers = [], 
 
     return () => {
       disposed = true;
+      try { unsubRef.current?.(); } catch { /* ignore */ }
+      unsubRef.current = null;
       setReady(false);
       shapes.current.clear();
       if (tvWidgetRef.current !== null) {
@@ -173,6 +203,14 @@ function TradingViewChart({ symbol, timeframe = '60', lines = [], markers = [], 
   for (const l of lines) {
     if (!(l.price > 0)) continue;
     wanted.push({ key: `line:${l.key}`, sig: `${l.price}|${l.text}|${l.color}|${l.dashed ? 1 : 0}`, dynamic: false, price: l.price, point: { time: nowSec, price: l.price }, options: lineOptions(l.text, l.color, l.dashed) });
+  }
+  if (draft) {
+    const draggable = (text: string, color: string) => ({
+      shape: 'horizontal_line', lock: false, disableSelection: false, disableSave: true, disableUndo: true, text,
+      overrides: { linecolor: color, linestyle: 0, linewidth: 2, showPrice: true, textcolor: color, horzLabelsAlign: 'right', vertLabelsAlign: 'top', fontsize: 12, bold: true },
+    });
+    if (draft.tp && draft.tp > 0) wanted.push({ key: 'draft:tp', sig: 'draft-tp', dynamic: true, price: draft.tp, point: { time: nowSec, price: draft.tp }, options: draggable('Take profit (drag me)', '#10b981') });
+    if (draft.sl && draft.sl > 0) wanted.push({ key: 'draft:sl', sig: 'draft-sl', dynamic: true, price: draft.sl, point: { time: nowSec, price: draft.sl }, options: draggable('Stop loss (drag me)', '#ef4444') });
   }
   if (toggles.mark && markPrice && markPrice > 0) wanted.push({ key: 'mark', sig: 'mark', dynamic: true, price: markPrice, point: { time: nowSec, price: markPrice }, options: lineOptions('Mark', '#8b5cf6', true) });
   if (toggles.index && indexPrice && indexPrice > 0) wanted.push({ key: 'index', sig: 'index', dynamic: true, price: indexPrice, point: { time: nowSec, price: indexPrice }, options: lineOptions('Index', '#3b82f6', true) });
