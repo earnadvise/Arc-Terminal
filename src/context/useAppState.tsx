@@ -12,7 +12,7 @@ import {
   initialHistory
 } from '../utils/mockData';
 
-export type AppTab = 'Home' | 'Perpetuals' | 'Swap' | 'Bridge' | 'Buy' | 'SafePay' | 'Agents' | 'History' | 'Portfolio' | 'Earn' | 'Refer';
+export type AppTab = 'Home' | 'Perpetuals' | 'Swap' | 'Bridge' | 'Buy' | 'SafePay' | 'Agents' | 'History' | 'Portfolio' | 'Earn' | 'Refer' | 'Stats';
 
 export interface AppNotification {
   id: string;
