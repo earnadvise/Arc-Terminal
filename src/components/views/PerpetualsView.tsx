@@ -4,7 +4,8 @@ import React, { useState, useRef } from 'react';
 import { useAppState } from '@/context/useAppState';
 import { toPng } from 'html-to-image';
 import TradingViewChart, { type ChartLine, type ChartMarker } from './TradingViewChart';
-import { Search, Scale, CircleAlert, ShieldCheck, Loader2 } from 'lucide-react';
+import { Search, Scale, CircleAlert, ShieldCheck, Loader2, Star, Maximize2, Minimize2, Target } from 'lucide-react';
+import { useFavourites } from '@/lib/favourites';
 import { useExtendedContext } from '@/lib/extended/ExtendedContext';
 import type { DepositQuote } from '@/lib/extended/funding';
 import { orderCostPerUnit } from '@/lib/extended/config';
@@ -33,8 +34,6 @@ export default function PerpetualsView() {
     setTimeframe,
     leverage,
     setLeverage,
-    marginMode,
-    setMarginMode,
     connectWallet,
     addNotification,
     walletAddress
@@ -74,8 +73,13 @@ export default function PerpetualsView() {
   const isProcessing = ext.busy;
 
   const [searchTerm, setSearchTerm] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState<'All' | 'Crypto' | 'Stocks' | 'Commodities' | 'Forex'>('All');
-  const [orderType, setOrderType] = useState<'Market' | 'Limit' | 'Stop' | 'Trailing' | 'OCO'>('Market');
+  const [categoryFilter, setCategoryFilter] = useState<'Favourites' | 'All' | 'Crypto' | 'Stocks' | 'Commodities' | 'Forex'>('All');
+  const { favs, toggle: toggleFav, isFav } = useFavourites();
+  const [chartFocus, setChartFocus] = useState(false);
+  const [draftOn, setDraftOn] = useState(false);
+  const [draftTp, setDraftTp] = useState<number | undefined>();
+  const [draftSl, setDraftSl] = useState<number | undefined>();
+  const [orderType, setOrderType] = useState<'Market' | 'Limit'>('Market');
   
   const [tradeSide, setTradeSide] = useState<'LONG' | 'SHORT'>('LONG');
   const [inputPrice, setInputPrice] = useState<string>(activePair.lastPrice.toString());
@@ -223,9 +227,9 @@ export default function PerpetualsView() {
   const filteredPairs = markets.filter(m => {
     const matchesSearch = m.symbol.toLowerCase().includes(searchTerm.toLowerCase()) ||
                           m.name.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesCategory = categoryFilter === 'All' || m.category === categoryFilter;
+    const matchesCategory = categoryFilter === 'All' || (categoryFilter === 'Favourites' ? favs.includes(m.symbol) : m.category === categoryFilter);
     return matchesSearch && matchesCategory;
-  });
+  }).sort((a, b) => Number(favs.includes(b.symbol)) - Number(favs.includes(a.symbol)));
 
   let estimatedTPPnl: number | null = null;
   let estimatedSLPnl: number | null = null;
@@ -263,12 +267,53 @@ export default function PerpetualsView() {
     .slice(0, 60)
     .map(f => ({ key: f.key, time: Math.floor(f.time / 1000), price: f.price, side: f.side === 'BUY' ? 'buy' as const : 'sell' as const, text: `${f.side === 'BUY' ? 'Buy' : 'Sell'} ${fmtPx(f.qty)}` }));
 
+  // ---- Focus mode and draggable TP/SL on the chart ----
+  const activePos = positions.find((p: any) => p.symbol === activePair.symbol);
+
+  React.useEffect(() => {
+    // The chart fills its box on its own, but only after the window reports a new size.
+    const t = setTimeout(() => window.dispatchEvent(new Event('resize')), 80);
+    if (chartFocus) {
+      const prev = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+      const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setChartFocus(false); };
+      window.addEventListener('keydown', onKey);
+      return () => { clearTimeout(t); window.removeEventListener('keydown', onKey); document.body.style.overflow = prev; };
+    }
+    return () => clearTimeout(t);
+  }, [chartFocus]);
+
+  React.useEffect(() => {
+    // Close the editor if the market changes or the position is gone.
+    if (draftOn && !activePos) { setDraftOn(false); setDraftTp(undefined); setDraftSl(undefined); }
+  }, [draftOn, activePos]);
+
+  const startDraft = () => {
+    if (!activePos) return;
+    const ref = activePos.markPrice > 0 ? activePos.markPrice : activePair.lastPrice;
+    const long = activePos.side === 'LONG';
+    const d = ref >= 1000 ? 1 : ref >= 1 ? 3 : 6;
+    setDraftTp(Number((ref * (long ? 1.02 : 0.98)).toFixed(d)));
+    setDraftSl(Number((ref * (long ? 0.99 : 1.01)).toFixed(d)));
+    setDraftOn(true);
+  };
+  const draftPnl = (px: number | undefined) =>
+    px && activePos ? (activePos.side === 'LONG' ? px - activePos.entryPrice : activePos.entryPrice - px) * activePos.size : null;
+  const confirmDraft = async () => {
+    if (!activePos) return;
+    if (!draftTp && !draftSl) { addNotification('error', 'TP/SL', 'Set a take profit or a stop loss.'); return; }
+    addNotification('info', 'Confirm in wallet', 'Sign the request in your wallet to continue.');
+    const res = await ext.setPositionExits(activePos.id, { takeProfit: draftTp, stopLoss: draftSl });
+    addNotification(res.success ? 'success' : 'error', res.success ? 'TP/SL set' : 'TP/SL failed', res.message);
+    if (res.success) { setDraftOn(false); setDraftTp(undefined); setDraftSl(undefined); }
+  };
+
   return (
     <main className="w-full mx-auto flex flex-col pt-1 min-h-screen bg-slate-50 dark:bg-[#08080a] text-slate-900 dark:text-white">
       {/* --- TICKER TAPE (Aster Style) --- */}
       <div className="bg-white dark:bg-[#121216] shrink-0 flex items-center overflow-x-auto no-scrollbar h-[36px] px-4 gap-4 text-[11px] font-semibold z-10">
         
-        {markets.slice(0, 30).map((m, idx, arr) => {
+        {[...markets.filter(m => favs.includes(m.symbol)), ...markets.filter(m => !favs.includes(m.symbol))].slice(0, 30).map((m, idx, arr) => {
           const isUp = m.change24h >= 0;
           const isActive = activePair.symbol === m.symbol;
           const displaySymbol = m.symbol;
@@ -279,7 +324,7 @@ export default function PerpetualsView() {
                 className={`flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${isActive ? 'text-slate-900 dark:text-white font-bold' : 'text-slate-500 dark:text-[#8a8a9e] hover:text-slate-900 dark:hover:text-white'}`} 
                 onClick={() => setActivePairBySymbol(m.symbol)}
               >
-                <span>{displaySymbol}</span>
+                <span>{favs.includes(m.symbol) ? '★ ' : ''}{displaySymbol}</span>
                 <span className={isUp ? 'text-[#10b981]' : 'text-[#ef4444]'}>
                   {m.lastPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 5 })}
                 </span>
@@ -306,6 +351,12 @@ export default function PerpetualsView() {
                 </div>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 9 6 6 6-6"/></svg>
             </button>
+            <button
+              type="button"
+              aria-label={isFav(activePair.symbol) ? 'Remove from favourites' : 'Add to favourites'}
+              onClick={() => toggleFav(activePair.symbol)}
+              className="absolute left-full ml-2 top-1.5 text-slate-400 hover:text-[#e5c07b] transition-colors"
+            ><Star size={18} className={isFav(activePair.symbol) ? 'fill-[#e5c07b] text-[#e5c07b]' : ''} /></button>
             <div className="text-[10px] text-slate-500 dark:text-[#8a8a9e] mt-0.5">{activePair.name}</div>
             
             {/* Dropdown Menu */}
@@ -323,7 +374,7 @@ export default function PerpetualsView() {
                     />
                   </div>
                   <div className="flex gap-1 mt-2">
-                    {(['All', 'Crypto', 'Stocks', 'Commodities', 'Forex'] as const).map(cat => (
+                    {(['Favourites', 'All', 'Crypto', 'Stocks', 'Commodities', 'Forex'] as const).map(cat => (
                       <button
                         key={cat}
                         onClick={() => setCategoryFilter(cat)}
@@ -341,9 +392,17 @@ export default function PerpetualsView() {
                       onClick={async () => { setActivePairBySymbol(m.symbol); setShowMarketDropdown(false); }}
                       className="flex items-center justify-between p-2 hover:bg-slate-200 dark:hover:bg-slate-200 dark:bg-[#1f1f2e] cursor-pointer border-b border-slate-200 dark:border-[#1e1e24]/50"
                     >
-                      <div>
-                        <div className="text-xs font-bold text-slate-900 dark:text-white">{m.symbol}</div>
-                        <div className="text-[10px] text-slate-500 dark:text-[#8a8a9e]">{m.name}</div>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <button
+                          type="button"
+                          aria-label={isFav(m.symbol) ? 'Remove from favourites' : 'Add to favourites'}
+                          onClick={(e) => { e.stopPropagation(); toggleFav(m.symbol); }}
+                          className="shrink-0 text-slate-400 hover:text-[#e5c07b] transition-colors"
+                        ><Star size={14} className={isFav(m.symbol) ? 'fill-[#e5c07b] text-[#e5c07b]' : ''} /></button>
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-slate-900 dark:text-white">{m.symbol}</div>
+                          <div className="text-[10px] text-slate-500 dark:text-[#8a8a9e] truncate">{m.name}</div>
+                        </div>
                       </div>
                       <div className="text-right">
                         <div className="text-xs number-mono text-slate-900 dark:text-white">{m.lastPrice.toLocaleString()}</div>
@@ -394,8 +453,21 @@ export default function PerpetualsView() {
         {/* LEFT COLUMN: Chart + Positions */}
         <div className="flex-[3.5] flex flex-col gap-1 min-w-0">
           {/* Chart Section */}
-          <div className="flex-1 bg-white dark:bg-[#121216] border border-slate-200 dark:border-[#1e1e24] min-h-[400px] flex flex-col">
-            <div className="flex items-center gap-2 p-2 border-b border-slate-200 dark:border-[#1e1e24]">
+          <div className={chartFocus
+            ? 'fixed inset-0 z-[60] bg-white dark:bg-[#0c0c10] flex flex-col'
+            : 'flex-1 bg-white dark:bg-[#121216] border border-slate-200 dark:border-[#1e1e24] min-h-[400px] flex flex-col'}>
+            <div className="flex items-center gap-2 p-2 border-b border-slate-200 dark:border-[#1e1e24] flex-wrap">
+              {chartFocus && (
+                <div className="flex items-center gap-2 pr-2">
+                  <span className="text-sm font-black text-slate-900 dark:text-white">{activePair.symbol}</span>
+                  <span className={`text-sm font-black number-mono ${activePair.change24h >= 0 ? 'text-[#10b981]' : 'text-[#ef4444]'}`}>
+                    {activePair.lastPrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                  </span>
+                  <span className={`text-[11px] font-bold ${activePair.change24h >= 0 ? 'text-[#10b981]' : 'text-[#ef4444]'}`}>
+                    {activePair.change24h >= 0 ? '+' : ''}{activePair.change24h}%
+                  </span>
+                </div>
+              )}
               <div className="flex items-center gap-4 text-xs font-bold px-2">
                 <button className="text-[#e5c07b] border-b-2 border-[#e5c07b] pb-1">Chart</button>
               </div>
@@ -411,9 +483,58 @@ export default function PerpetualsView() {
                   >{tf}</button>
                 ))}
               </div>
+              <div className="flex-1" />
+              {activePos && !draftOn && (
+                <button
+                  type="button"
+                  onClick={startDraft}
+                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-bold bg-[#e5c07b]/15 text-[#e5c07b] border border-[#e5c07b]/40 hover:bg-[#e5c07b]/25 transition-colors"
+                ><Target size={13} /> TP/SL on chart</button>
+              )}
+              <button
+                type="button"
+                aria-label={isFav(activePair.symbol) ? 'Remove from favourites' : 'Add to favourites'}
+                title={isFav(activePair.symbol) ? 'Remove from favourites' : 'Add to favourites'}
+                onClick={() => toggleFav(activePair.symbol)}
+                className="p-1.5 rounded-md text-slate-400 hover:text-[#e5c07b] hover:bg-slate-100 dark:hover:bg-[#1f1f2e] transition-colors"
+              ><Star size={15} className={isFav(activePair.symbol) ? 'fill-[#e5c07b] text-[#e5c07b]' : ''} /></button>
+              <button
+                type="button"
+                aria-label={chartFocus ? 'Exit full screen chart' : 'Full screen chart'}
+                title={chartFocus ? 'Exit full screen (Esc)' : 'Full screen chart'}
+                onClick={() => setChartFocus(v => !v)}
+                className="p-1.5 rounded-md text-slate-500 dark:text-[#8a8a9e] hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#1f1f2e] transition-colors"
+              >{chartFocus ? <Minimize2 size={15} /> : <Maximize2 size={15} />}</button>
             </div>
+            {draftOn && activePos && (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2 border-b border-[#e5c07b]/30 bg-[#e5c07b]/5">
+                <span className="flex items-center gap-1.5 text-[11px] font-bold text-[#e5c07b]"><Target size={13} /> Drag the green and red lines, or type a price</span>
+                <label className="flex items-center gap-1.5 text-[11px] font-bold text-[#10b981]">
+                  Take profit
+                  <input type="number" value={draftTp ?? ''} onChange={e => setDraftTp(e.target.value ? Number(e.target.value) : undefined)} className="w-24 px-2 py-1 rounded bg-white dark:bg-[#121216] border border-slate-200 dark:border-[#1e1e24] text-xs number-mono text-slate-900 dark:text-white outline-none focus:border-[#10b981]" />
+                  {draftPnl(draftTp) !== null && <span className="number-mono text-[10px]">{(draftPnl(draftTp) as number) >= 0 ? '+' : ''}${(draftPnl(draftTp) as number).toFixed(2)}</span>}
+                </label>
+                <label className="flex items-center gap-1.5 text-[11px] font-bold text-[#ef4444]">
+                  Stop loss
+                  <input type="number" value={draftSl ?? ''} onChange={e => setDraftSl(e.target.value ? Number(e.target.value) : undefined)} className="w-24 px-2 py-1 rounded bg-white dark:bg-[#121216] border border-slate-200 dark:border-[#1e1e24] text-xs number-mono text-slate-900 dark:text-white outline-none focus:border-[#ef4444]" />
+                  {draftPnl(draftSl) !== null && <span className="number-mono text-[10px]">{(draftPnl(draftSl) as number) >= 0 ? '+' : ''}${(draftPnl(draftSl) as number).toFixed(2)}</span>}
+                </label>
+                <div className="flex items-center gap-2 ml-auto">
+                  <button type="button" onClick={() => { setDraftOn(false); setDraftTp(undefined); setDraftSl(undefined); }} className="px-3 py-1 rounded-md text-[11px] font-bold text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-[#1e1e24] hover:bg-slate-100 dark:hover:bg-[#1f1f2e]">Cancel</button>
+                  <button type="button" disabled={ext.busy} onClick={confirmDraft} className="px-3 py-1 rounded-md text-[11px] font-bold text-slate-900 bg-[#e5c07b] hover:bg-[#d4ae6a] disabled:opacity-60 transition-colors">{ext.busy ? 'Working...' : 'Confirm TP/SL'}</button>
+                </div>
+              </div>
+            )}
             <div className="flex-1 w-full h-full relative" id="tv_chart_container">
-              <TradingViewChart symbol={activePair.symbol} timeframe={timeframe} lines={chartLines} markers={chartMarkers} markPrice={activePair.markPrice} indexPrice={activePair.indexPrice} />
+              <TradingViewChart
+                symbol={activePair.symbol}
+                timeframe={timeframe}
+                lines={chartLines}
+                markers={chartMarkers}
+                markPrice={activePair.markPrice}
+                indexPrice={activePair.indexPrice}
+                draft={draftOn && activePos ? { tp: draftTp, sl: draftSl, onChange: (n) => { if (n.tp !== undefined) setDraftTp(n.tp); if (n.sl !== undefined) setDraftSl(n.sl); } } : undefined}
+              />
             </div>
           </div>
         </div>
@@ -509,20 +630,6 @@ export default function PerpetualsView() {
                   }`}
                 >{t}</button>
               ))}
-              <div className="relative group pb-2">
-                <select 
-                  value={['Market', 'Limit'].includes(orderType) ? 'Stop Limit' : orderType}
-                  onChange={(e) => setOrderType(e.target.value as any)}
-                  className={`text-xs font-bold bg-transparent outline-none cursor-pointer appearance-none ${
-                    !['Market', 'Limit'].includes(orderType) ? 'text-[#e5c07b]' : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  <option value="Stop Limit" className="text-slate-900 bg-white dark:bg-[#121216] dark:text-white">Stop Limit</option>
-                  <option value="Trailing" className="text-slate-900 bg-white dark:bg-[#121216] dark:text-white">Trailing</option>
-                  <option value="OCO" className="text-slate-900 bg-white dark:bg-[#121216] dark:text-white">OCO</option>
-                </select>
-                {!['Market', 'Limit'].includes(orderType) && <div className="absolute bottom-0 left-0 w-full h-[2px] bg-[#e5c07b]"></div>}
-              </div>
             </div>
           </div>
 
@@ -570,9 +677,7 @@ export default function PerpetualsView() {
 
           {/* Cross | 20x Button Group */}
           <div className="flex gap-1 mb-4">
-            <button onClick={() => setMarginMode(marginMode === 'CROSS' ? 'ISOLATED' : 'CROSS')} className="flex-1 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-[#18181c] dark:hover:bg-[#1f1f26] border border-slate-200 dark:border-[#1e1e24] rounded-sm text-[10px] font-semibold text-slate-700 dark:text-slate-300 transition-colors uppercase">
-              {marginMode === 'CROSS' ? 'Cross' : 'Isolated'}
-            </button>
+            <div title="Extended uses cross margin: your balance backs all your positions." className="flex-1 py-1.5 bg-slate-100 dark:bg-[#18181c] border border-slate-200 dark:border-[#1e1e24] rounded-sm text-[10px] font-semibold text-slate-700 dark:text-slate-300 uppercase text-center select-none">Cross</div>
             <div className="relative flex-1">
               <button onClick={() => setShowLeverageDropdown(!showLeverageDropdown)} className="w-full h-full py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-[#18181c] dark:hover:bg-[#1f1f26] border border-slate-200 dark:border-[#1e1e24] rounded-sm text-[10px] font-semibold text-slate-700 dark:text-slate-300 transition-colors">
                 {leverage}x
