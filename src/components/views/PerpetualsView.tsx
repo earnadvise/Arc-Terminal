@@ -724,7 +724,7 @@ export default function PerpetualsView() {
           <div className="grid grid-cols-2 gap-2 mb-4">
             <div
               title="Extended uses cross margin: your whole balance backs all of your positions."
-              className="h-9 flex items-center justify-center gap-1.5 bg-slate-100 dark:bg-[#18181c] border border-slate-200 dark:border-[#1e1e24] rounded-md text-[11px] font-bold tracking-wide text-slate-700 dark:text-slate-300 uppercase select-none"
+              className="h-9 flex items-center justify-center gap-1.5 bg-slate-100 dark:bg-[#18293f] border border-slate-200 dark:border-[#22344c] rounded-md text-[11px] font-bold tracking-wide text-slate-700 dark:text-slate-300 uppercase select-none"
             >
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M4 12h16M12 4v16" /></svg>
               Cross
@@ -734,7 +734,7 @@ export default function PerpetualsView() {
                 onClick={() => setShowLeverageDropdown(!showLeverageDropdown)}
                 aria-haspopup="true"
                 aria-expanded={showLeverageDropdown}
-                className="w-full h-9 flex items-center justify-center gap-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-[#18181c] dark:hover:bg-[#1f1f26] border border-slate-200 dark:border-[#1e1e24] hover:border-[#e5c07b]/60 rounded-md text-[11px] font-bold text-slate-700 dark:text-slate-300 transition-colors"
+                className="w-full h-9 flex items-center justify-center gap-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-[#18293f] dark:hover:bg-[#1f2f44] border border-slate-200 dark:border-[#22344c] hover:border-[#e5c07b]/60 rounded-md text-[11px] font-bold text-slate-700 dark:text-slate-300 transition-colors"
               >
                 {leverage}x
                 <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={`transition-transform ${showLeverageDropdown ? 'rotate-180' : ''}`}><path d="m6 9 6 6 6-6" /></svg>
@@ -788,7 +788,7 @@ export default function PerpetualsView() {
                 onChange={e => setInputSize(e.target.value)}
                 className="w-full pl-[60px] pr-16 py-2 bg-slate-100 dark:bg-[#18293f] border border-slate-200 dark:border-[#22344c] rounded focus:border-[#e5c07b] text-sm text-slate-900 dark:text-white number-mono outline-none"
               />
-              <span className="absolute right-3 top-2 text-xs font-bold text-slate-500 dark:text-[#8a8a9e]">{activePair.symbol.split('-')[0].replace(/_24_5$/, '')}</span>
+              <span className="absolute right-3 top-2 text-xs font-bold text-slate-500 dark:text-[#94a3b8]">{activePair.symbol.split('-')[0].replace(/_24_5$/, '')}</span>
             </div>
 
             <div className="py-2">
