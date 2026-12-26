@@ -116,7 +116,7 @@ export default function ReferView() {
   const shareText = `Trade perps, swap, bridge and earn with USDC on Arc. Join me on ArcTerminalAI:`;
   const shareUrl = link ? `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(link)}` : '#';
 
-  const card = 'bg-white dark:bg-[#13131a] border border-slate-200 dark:border-[#1f1f2e] rounded-3xl';
+  const card = 'bg-white dark:bg-[#14253d] border border-slate-200 dark:border-[#1f2f44] rounded-3xl';
 
   return (
     <main className="w-full flex-1 max-w-[1100px] mx-auto p-4 lg:p-6 space-y-6 animate-fadeIn">
@@ -135,7 +135,7 @@ export default function ReferView() {
             <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight text-balance">
               Invite friends. Earn {SHARE_PCT}% of our fee.
             </h1>
-            <p className="mt-2 text-sm sm:text-base text-slate-500 dark:text-[#8a8a9e] max-w-2xl text-pretty">
+            <p className="mt-2 text-sm sm:text-base text-slate-500 dark:text-[#94a3b8] max-w-2xl text-pretty">
               You earn 0.02% of every trade your friends make on ArcTerminalAI. Rewards are added up daily and paid in USDC on Arc
               once you reach {usd(me?.minPayout ?? 5, 0)}. No cap, no signup form.
             </p>
@@ -146,7 +146,7 @@ export default function ReferView() {
       {/* Not connected / not unlocked */}
       {!walletConnected && (
         <section className={`${card} p-6 text-center`}>
-          <p className="text-sm text-slate-500 dark:text-[#8a8a9e]">Connect your wallet to get your referral link.</p>
+          <p className="text-sm text-slate-500 dark:text-[#94a3b8]">Connect your wallet to get your referral link.</p>
         </section>
       )}
 
@@ -178,7 +178,7 @@ export default function ReferView() {
           <button
             onClick={createLink}
             disabled={creating}
-            className="px-6 py-3 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-[#0c0c10] font-bold text-sm disabled:opacity-60 min-h-[44px] flex items-center gap-2"
+            className="px-6 py-3 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-[#0d1b2f] font-bold text-sm disabled:opacity-60 min-h-[44px] flex items-center gap-2"
           >
             {creating && <Loader2 size={16} className="animate-spin" />}
             Get my link
@@ -189,15 +189,15 @@ export default function ReferView() {
       {me?.hasCode && (
         <>
           <section className={`${card} p-5 sm:p-6 space-y-4`}>
-            <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-slate-500 dark:text-[#8a8a9e]">Your link</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-slate-500 dark:text-[#94a3b8]">Your link</p>
             <div className="flex flex-col sm:flex-row gap-3">
-              <div className="flex-1 min-w-0 px-4 py-3 rounded-2xl bg-slate-50 dark:bg-[#0c0c10] border border-slate-200 dark:border-[#1f1f2e] font-mono text-sm text-slate-800 dark:text-slate-200 truncate">
+              <div className="flex-1 min-w-0 px-4 py-3 rounded-2xl bg-slate-50 dark:bg-[#0d1b2f] border border-slate-200 dark:border-[#1f2f44] font-mono text-sm text-slate-800 dark:text-slate-200 truncate">
                 {link}
               </div>
               <div className="flex gap-3">
                 <button
                   onClick={copy}
-                  className="flex-1 sm:flex-none px-5 py-3 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-[#0c0c10] font-bold text-sm min-h-[44px] flex items-center justify-center gap-2"
+                  className="flex-1 sm:flex-none px-5 py-3 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-[#0d1b2f] font-bold text-sm min-h-[44px] flex items-center justify-center gap-2"
                 >
                   {copied ? <Check size={16} /> : <Copy size={16} />}
                   {copied ? 'Copied' : 'Copy'}
@@ -206,7 +206,7 @@ export default function ReferView() {
                   href={shareUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex-1 sm:flex-none px-5 py-3 rounded-2xl bg-white dark:bg-[#1f1f2e] border border-slate-200 dark:border-[#2a2a3a] text-slate-800 dark:text-white font-bold text-sm min-h-[44px] flex items-center justify-center gap-2"
+                  className="flex-1 sm:flex-none px-5 py-3 rounded-2xl bg-white dark:bg-[#1f2f44] border border-slate-200 dark:border-[#2b3d56] text-slate-800 dark:text-white font-bold text-sm min-h-[44px] flex items-center justify-center gap-2"
                 >
                   <Share2 size={16} />
                   Share on X
@@ -224,7 +224,7 @@ export default function ReferView() {
               { label: 'Paid out', value: usd(me.paidUsdc ?? 0), icon: <Wallet size={16} /> },
             ].map((s) => (
               <div key={s.label} className={`${card} p-5`}>
-                <div className="flex items-center gap-2 text-slate-500 dark:text-[#8a8a9e] text-xs font-semibold">
+                <div className="flex items-center gap-2 text-slate-500 dark:text-[#94a3b8] text-xs font-semibold">
                   {s.icon}
                   {s.label}
                 </div>
@@ -236,16 +236,16 @@ export default function ReferView() {
           <section className={`${card} p-5 sm:p-6`}>
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-base font-bold text-slate-900 dark:text-white">Payouts</h2>
-              <span className="text-xs text-slate-500 dark:text-[#8a8a9e]">
+              <span className="text-xs text-slate-500 dark:text-[#94a3b8]">
                 {(me.pendingUsdc ?? 0) >= me.minPayout
                   ? 'Your next payout goes out in the daily run.'
                   : `Paid daily once pending reaches ${usd(me.minPayout, 0)}.`}
               </span>
             </div>
             {(me.payouts ?? []).length === 0 ? (
-              <p className="text-sm text-slate-500 dark:text-[#8a8a9e]">No payouts yet. Share your link to get started.</p>
+              <p className="text-sm text-slate-500 dark:text-[#94a3b8]">No payouts yet. Share your link to get started.</p>
             ) : (
-              <ul className="divide-y divide-slate-100 dark:divide-[#1f1f2e]">
+              <ul className="divide-y divide-slate-100 dark:divide-[#1f2f44]">
                 {(me.payouts ?? []).map((p) => (
                   <li key={`${p.at}-${p.txHash}`} className="py-3 flex items-center justify-between text-sm">
                     <span className="text-slate-600 dark:text-slate-300 tabular-nums">{new Date(p.at).toLocaleDateString()}</span>
@@ -271,7 +271,7 @@ export default function ReferView() {
       )}
 
       {me?.linkedTo && (
-        <p className="text-xs text-slate-500 dark:text-[#8a8a9e] text-center">You joined through the link {me.linkedTo}.</p>
+        <p className="text-xs text-slate-500 dark:text-[#94a3b8] text-center">You joined through the link {me.linkedTo}.</p>
       )}
 
       {loading && !me && ext.hasSession && (
@@ -287,7 +287,7 @@ export default function ReferView() {
           <li>You earn {SHARE_PCT}% of the fee we receive on each of their trades, which is 0.02% of the trade value.</li>
           <li>Once a day, anyone with at least {usd(me?.minPayout ?? 5, 0)} pending is paid in USDC on Arc, to the wallet linked to their Extended account.</li>
         </ol>
-        <p className="mt-4 text-[11px] leading-relaxed text-slate-400 dark:text-[#6a6a7e]">
+        <p className="mt-4 text-[11px] leading-relaxed text-slate-400 dark:text-[#7c8ca3]">
           Rewards come from the builder fee ArcTerminalAI receives and can change or stop at any time. You cannot refer yourself, and
           only trades after a friend is linked count. Not available in regions Extended restricts. Rewards may be taxable where you live.
           Perpetuals trading carries a high risk of loss.

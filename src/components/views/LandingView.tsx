@@ -105,7 +105,7 @@ export default function LandingView() {
   ];
 
   return (
-    <div className="flex-1 bg-white dark:bg-[#09090c] relative overflow-hidden flex flex-col py-12 px-4 sm:px-6 lg:px-8">
+    <div className="flex-1 bg-white dark:bg-[#0d1b2f] relative overflow-hidden flex flex-col py-12 px-4 sm:px-6 lg:px-8">
 
       {/* Decorative glow, dark mode only */}
       <div className="absolute top-0 left-1/4 w-96 h-96 bg-[#8b5cf6]/20 blur-[120px] rounded-full pointer-events-none hidden dark:block" />
@@ -122,7 +122,7 @@ export default function LandingView() {
             transition={{ duration: 0.7, ease: 'easeOut' }}
             className="lg:col-span-7 space-y-7 text-center lg:text-left"
           >
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-slate-100 dark:bg-[#13131a] border border-slate-200 dark:border-[#1f1f2e] text-xs font-bold text-slate-600 dark:text-slate-300">
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-slate-100 dark:bg-[#14253d] border border-slate-200 dark:border-[#1f2f44] text-xs font-bold text-slate-600 dark:text-slate-300">
               <span className="flex h-2 w-2 relative">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#10b981] opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-[#10b981]"></span>
@@ -143,28 +143,28 @@ export default function LandingView() {
               Settle in USDC.
             </h1>
 
-            <p className="text-slate-500 dark:text-[#8a8a9e] text-lg sm:text-xl max-w-2xl mx-auto lg:mx-0 leading-relaxed text-pretty">
+            <p className="text-slate-500 dark:text-[#94a3b8] text-lg sm:text-xl max-w-2xl mx-auto lg:mx-0 leading-relaxed text-pretty">
               Trade perpetuals, swap, bridge and earn with USDC. USDC pays the gas, your wallet signs everything, and your funds stay yours.
             </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 pt-2">
               <button
                 onClick={() => setActiveTab('Perpetuals')}
-                className="group w-full sm:w-auto min-h-[52px] flex items-center justify-center gap-2 px-8 py-4 bg-slate-900 dark:bg-white hover:bg-slate-800 dark:hover:bg-slate-100 text-white dark:text-[#0c0c10] rounded-2xl font-bold text-base transition-all shadow-xl hover:-translate-y-0.5"
+                className="group w-full sm:w-auto min-h-[52px] flex items-center justify-center gap-2 px-8 py-4 bg-slate-900 dark:bg-white hover:bg-slate-800 dark:hover:bg-slate-100 text-white dark:text-[#0d1b2f] rounded-2xl font-bold text-base transition-all shadow-xl hover:-translate-y-0.5"
               >
                 Start Trading
                 <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform" />
               </button>
               <button
                 onClick={() => setActiveTab('Bridge')}
-                className="w-full sm:w-auto min-h-[52px] flex items-center justify-center gap-2 px-8 py-4 bg-white dark:bg-[#13131a] border border-slate-200 dark:border-[#1f1f2e] hover:border-[#8b5cf6]/50 text-slate-900 dark:text-white rounded-2xl font-bold text-base transition-all"
+                className="w-full sm:w-auto min-h-[52px] flex items-center justify-center gap-2 px-8 py-4 bg-white dark:bg-[#14253d] border border-slate-200 dark:border-[#1f2f44] hover:border-[#8b5cf6]/50 text-slate-900 dark:text-white rounded-2xl font-bold text-base transition-all"
               >
                 <Layers size={18} className="text-[#8b5cf6]" />
                 Bridge USDC to Arc
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center justify-center lg:justify-start gap-x-6 gap-y-2 text-xs font-semibold text-slate-400 dark:text-[#6b6b80] pt-1">
+            <div className="flex flex-wrap items-center justify-center lg:justify-start gap-x-6 gap-y-2 text-xs font-semibold text-slate-400 dark:text-[#7c8ca3] pt-1">
               <span>Perps by Extended</span>
               <span className="hidden sm:inline">|</span>
               <span>Bridge and Earn by Circle</span>
@@ -181,20 +181,20 @@ export default function LandingView() {
             className="lg:col-span-5 w-full"
           >
             <div className="rounded-[29px] p-[1px] bg-gradient-to-br from-[#8b5cf6]/60 via-transparent to-[#e5c07b]/60">
-            <div className="relative bg-white dark:bg-[#13131a] backdrop-blur-xl rounded-[28px] p-6 shadow-[0_20px_50px_rgba(0,0,0,0.08)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.5)]">
+            <div className="relative bg-white dark:bg-[#14253d] backdrop-blur-xl rounded-[28px] p-6 shadow-[0_20px_50px_rgba(0,0,0,0.08)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.5)]">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-sm font-bold uppercase tracking-widest text-slate-500 dark:text-[#8a8a9e]">Live markets</h3>
+                <h3 className="text-sm font-bold uppercase tracking-widest text-slate-500 dark:text-[#94a3b8]">Live markets</h3>
                 <span className="flex items-center gap-1.5 text-[11px] font-bold text-[#10b981]">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#10b981] animate-pulse" />
                   Live
                 </span>
               </div>
 
-              <div className="divide-y divide-slate-100 dark:divide-[#1f1f2e]">
+              <div className="divide-y divide-slate-100 dark:divide-[#1f2f44]">
                 {watch.length === 0 && WATCHLIST.map(b => (
                   <div key={b} className="flex items-center justify-between py-3.5">
-                    <div className="h-4 w-20 rounded bg-slate-100 dark:bg-[#1f1f2e] animate-pulse" />
-                    <div className="h-4 w-24 rounded bg-slate-100 dark:bg-[#1f1f2e] animate-pulse" />
+                    <div className="h-4 w-20 rounded bg-slate-100 dark:bg-[#1f2f44] animate-pulse" />
+                    <div className="h-4 w-24 rounded bg-slate-100 dark:bg-[#1f2f44] animate-pulse" />
                   </div>
                 ))}
                 {watch.map(m => {
@@ -204,15 +204,15 @@ export default function LandingView() {
                     <button
                       key={m.symbol}
                       onClick={() => { setActivePairBySymbol(m.symbol); setActiveTab('Perpetuals'); }}
-                      className="w-full flex items-center justify-between py-3.5 min-h-[56px] text-left hover:bg-slate-50 dark:hover:bg-[#0c0c10] -mx-2 px-2 rounded-xl transition-colors"
+                      className="w-full flex items-center justify-between py-3.5 min-h-[56px] text-left hover:bg-slate-50 dark:hover:bg-[#0d1b2f] -mx-2 px-2 rounded-xl transition-colors"
                     >
                       <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-full bg-slate-100 dark:bg-[#0c0c10] border border-slate-200 dark:border-[#1f1f2e] flex items-center justify-center text-[11px] font-black text-slate-700 dark:text-slate-200">
+                        <div className="w-9 h-9 rounded-full bg-slate-100 dark:bg-[#0d1b2f] border border-slate-200 dark:border-[#1f2f44] flex items-center justify-center text-[11px] font-black text-slate-700 dark:text-slate-200">
                           {base.slice(0, 3)}
                         </div>
                         <div>
                           <p className="font-bold text-slate-900 dark:text-white leading-tight">{base}<span className="text-slate-400 font-semibold">/USD</span></p>
-                          <p className="text-[11px] text-slate-500 dark:text-[#8a8a9e]">Perpetual</p>
+                          <p className="text-[11px] text-slate-500 dark:text-[#94a3b8]">Perpetual</p>
                         </div>
                       </div>
                       <div className="text-right">
@@ -227,7 +227,7 @@ export default function LandingView() {
                 })}
               </div>
 
-              <p className="mt-4 text-center text-[11px] text-slate-400 dark:text-[#6b6b80]">Live prices from Extended. Tap a market to trade it.</p>
+              <p className="mt-4 text-center text-[11px] text-slate-400 dark:text-[#7c8ca3]">Live prices from Extended. Tap a market to trade it.</p>
             </div>
             </div>
           </motion.div>
@@ -237,7 +237,7 @@ export default function LandingView() {
         {tickerItems.length > 0 && (
           <section
             aria-label="Live prices"
-            className="mt-12 overflow-hidden rounded-2xl border border-slate-100 dark:border-[#1f1f2e] bg-slate-50/70 dark:bg-[#0f0f14] [mask-image:linear-gradient(to_right,transparent,#000_8%,#000_92%,transparent)]"
+            className="mt-12 overflow-hidden rounded-2xl border border-slate-100 dark:border-[#1f2f44] bg-slate-50/70 dark:bg-[#0f2036] [mask-image:linear-gradient(to_right,transparent,#000_8%,#000_92%,transparent)]"
           >
             <motion.div
               className="flex w-max gap-10 py-3 pr-10"
@@ -273,11 +273,11 @@ export default function LandingView() {
           className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mt-14"
         >
           {facts.map(f => (
-            <div key={f.title} className="flex items-start gap-3 p-4 rounded-2xl bg-slate-50 dark:bg-[#13131a] border border-slate-100 dark:border-[#1f1f2e]">
+            <div key={f.title} className="flex items-start gap-3 p-4 rounded-2xl bg-slate-50 dark:bg-[#14253d] border border-slate-100 dark:border-[#1f2f44]">
               <div className="mt-0.5 shrink-0">{f.icon}</div>
               <div>
                 <p className="text-sm font-bold text-slate-900 dark:text-white">{f.title}</p>
-                <p className="text-xs text-slate-500 dark:text-[#8a8a9e] leading-relaxed mt-0.5">{f.text}</p>
+                <p className="text-xs text-slate-500 dark:text-[#94a3b8] leading-relaxed mt-0.5">{f.text}</p>
               </div>
             </div>
           ))}
@@ -287,7 +287,7 @@ export default function LandingView() {
         <section className="mt-20">
           <div className="text-center max-w-2xl mx-auto mb-10">
             <h2 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight text-balance">Everything you do with USDC, in one terminal</h2>
-            <p className="text-slate-500 dark:text-[#8a8a9e] mt-3 text-pretty">Pick a tool and go. Every action is signed by your own wallet.</p>
+            <p className="text-slate-500 dark:text-[#94a3b8] mt-3 text-pretty">Pick a tool and go. Every action is signed by your own wallet.</p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -300,17 +300,17 @@ export default function LandingView() {
                 viewport={{ once: true, margin: '-40px' }}
                 transition={{ duration: 0.45, delay: (i % 3) * 0.08 }}
                 whileHover={{ y: -4 }}
-                className="group relative overflow-hidden text-left p-6 bg-white dark:bg-[#13131a] border border-slate-200 dark:border-[#1f1f2e] rounded-3xl hover:border-[#8b5cf6]/50 transition-colors shadow-sm"
+                className="group relative overflow-hidden text-left p-6 bg-white dark:bg-[#14253d] border border-slate-200 dark:border-[#1f2f44] rounded-3xl hover:border-[#8b5cf6]/50 transition-colors shadow-sm"
               >
                 <div className="pointer-events-none absolute -top-16 -right-16 h-40 w-40 rounded-full bg-[#8b5cf6]/0 group-hover:bg-[#8b5cf6]/20 blur-3xl transition-colors duration-500" />
                 <div className="relative flex items-start justify-between mb-5">
-                  <div className="w-12 h-12 rounded-2xl bg-slate-50 dark:bg-[#0c0c10] border border-slate-100 dark:border-[#1f1f2e] flex items-center justify-center">
+                  <div className="w-12 h-12 rounded-2xl bg-slate-50 dark:bg-[#0d1b2f] border border-slate-100 dark:border-[#1f2f44] flex items-center justify-center">
                     {p.icon}
                   </div>
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-[#6b6b80] px-2.5 py-1 rounded-full border border-slate-200 dark:border-[#1f1f2e]">{p.tag}</span>
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-[#7c8ca3] px-2.5 py-1 rounded-full border border-slate-200 dark:border-[#1f2f44]">{p.tag}</span>
                 </div>
                 <h3 className="relative text-lg font-bold text-slate-900 dark:text-white mb-2">{p.title}</h3>
-                <p className="relative text-sm text-slate-500 dark:text-[#8a8a9e] leading-relaxed text-pretty">{p.desc}</p>
+                <p className="relative text-sm text-slate-500 dark:text-[#94a3b8] leading-relaxed text-pretty">{p.desc}</p>
                 <span className="relative mt-4 inline-flex items-center gap-1.5 text-sm font-bold text-[#8b5cf6] group-hover:gap-2.5 transition-all">
                   Open {p.title}
                   <ArrowRight size={15} />
@@ -331,11 +331,11 @@ export default function LandingView() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, margin: '-40px' }}
                 transition={{ duration: 0.45, delay: i * 0.1 }}
-                className="relative p-6 rounded-3xl bg-slate-50 dark:bg-[#13131a] border border-slate-100 dark:border-[#1f1f2e]"
+                className="relative p-6 rounded-3xl bg-slate-50 dark:bg-[#14253d] border border-slate-100 dark:border-[#1f2f44]"
               >
                 <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#3b82f6] to-[#8b5cf6] text-white font-black flex items-center justify-center mb-4 number-mono">{s.n}</div>
                 <h3 className="text-base font-bold text-slate-900 dark:text-white mb-1.5">{s.title}</h3>
-                <p className="text-sm text-slate-500 dark:text-[#8a8a9e] leading-relaxed">{s.text}</p>
+                <p className="text-sm text-slate-500 dark:text-[#94a3b8] leading-relaxed">{s.text}</p>
               </motion.div>
             ))}
           </div>
@@ -347,16 +347,16 @@ export default function LandingView() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: '-40px' }}
           transition={{ duration: 0.5 }}
-          className="mt-20 relative overflow-hidden rounded-[32px] border border-slate-200 dark:border-[#1f1f2e] bg-slate-900 dark:bg-[#13131a] p-8 sm:p-12 text-center"
+          className="mt-20 relative overflow-hidden rounded-[32px] border border-slate-200 dark:border-[#1f2f44] bg-slate-900 dark:bg-[#14253d] p-8 sm:p-12 text-center"
         >
           <div className="absolute -top-24 left-1/2 -translate-x-1/2 w-[420px] h-[220px] bg-[#8b5cf6]/30 blur-[90px] rounded-full pointer-events-none" />
           <div className="relative">
             <Sparkles size={22} className="mx-auto text-[#e5c07b] mb-3" />
             <h2 className="text-3xl sm:text-4xl font-black text-white tracking-tight text-balance">Ready to trade on Arc?</h2>
-            <p className="text-slate-300 dark:text-[#8a8a9e] mt-3 max-w-xl mx-auto text-pretty">Connect your wallet and start with a small amount. You can withdraw back to Arc at any time.</p>
+            <p className="text-slate-300 dark:text-[#94a3b8] mt-3 max-w-xl mx-auto text-pretty">Connect your wallet and start with a small amount. You can withdraw back to Arc at any time.</p>
             <button
               onClick={() => setActiveTab('Perpetuals')}
-              className="group mt-7 inline-flex min-h-[52px] items-center justify-center gap-2 px-8 py-4 bg-white hover:bg-slate-100 text-[#0c0c10] rounded-2xl font-bold text-base transition-all hover:-translate-y-0.5"
+              className="group mt-7 inline-flex min-h-[52px] items-center justify-center gap-2 px-8 py-4 bg-white hover:bg-slate-100 text-[#0d1b2f] rounded-2xl font-bold text-base transition-all hover:-translate-y-0.5"
             >
               Launch the terminal
               <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform" />
@@ -364,7 +364,7 @@ export default function LandingView() {
           </div>
         </motion.section>
 
-        <p className="text-center text-[11px] text-slate-400 dark:text-[#6b6b80] mt-10 max-w-3xl mx-auto leading-relaxed">
+        <p className="text-center text-[11px] text-slate-400 dark:text-[#7c8ca3] mt-10 max-w-3xl mx-auto leading-relaxed">
           Perpetuals trading involves a high risk of loss and is not available in some regions, including the US, UK and Canada. Nothing on this page is financial advice. Prices shown are live market data.
         </p>
       </div>
