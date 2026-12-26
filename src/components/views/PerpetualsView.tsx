@@ -244,6 +244,34 @@ export default function PerpetualsView() {
     }
   }
   const [showMarketDropdown, setShowMarketDropdown] = useState(false);
+  const marketMenuRef = useRef<HTMLDivElement | null>(null);
+
+  // Close the market list when the user clicks anywhere else. The chart is an iframe, so a click inside
+  // it never reaches the page: the window loses focus instead, which we treat as an outside click.
+  React.useEffect(() => {
+    if (!showMarketDropdown) return;
+    const close = () => setShowMarketDropdown(false);
+    const onPointerDown = (e: PointerEvent) => {
+      if (marketMenuRef.current && !marketMenuRef.current.contains(e.target as Node)) close();
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('blur', close);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('blur', close);
+    };
+  }, [showMarketDropdown]);
+
+  // Show a market on the chart and bring the chart into view.
+  const openPairChart = (symbol: string) => {
+    setActivePairBySymbol(symbol);
+    setShowMarketDropdown(false);
+    setChartFocus(false);
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   // What to draw on the chart for this market: the user's position, orders and fills.
   const chartLines: ChartLine[] = [];
@@ -339,7 +367,7 @@ export default function PerpetualsView() {
       <div className="bg-white dark:bg-[#121216] flex items-center justify-between px-4 py-2 shrink-0 z-10">
         <div className="flex items-center gap-6">
           {/* Market Dropdown Toggle */}
-          <div className="relative">
+          <div className="relative" ref={marketMenuRef}>
             <button 
               onClick={() => setShowMarketDropdown(!showMarketDropdown)}
               className="flex items-center gap-2 text-xl font-black text-slate-900 dark:text-white hover:text-[#e5c07b] transition-colors"
@@ -1112,7 +1140,12 @@ export default function PerpetualsView() {
                       return (
                         <tr key={pos.id} className="hover:bg-slate-200 dark:hover:bg-slate-200 dark:bg-[#1f1f2e]/50 transition-colors">
                           <td className="py-2 pl-4">
-                            <div className="font-bold text-slate-900 dark:text-white">{pos.symbol}</div>
+                            <button
+                              type="button"
+                              onClick={() => openPairChart(pos.symbol)}
+                              title={`Open the ${pos.symbol} chart`}
+                              className="font-bold text-slate-900 dark:text-white hover:text-[#e5c07b] underline-offset-2 hover:underline transition-colors text-left"
+                            >{pos.symbol}</button>
                             <div className={`text-[9px] font-bold ${pos.side === 'LONG' ? 'text-[#10b981]' : 'text-[#ef4444]'}`}>
                               {pos.side} {Number(pos.leverage).toLocaleString(undefined, { maximumFractionDigits: 2 })}x
                             </div>
@@ -1164,7 +1197,12 @@ export default function PerpetualsView() {
                     {openOrders.map(order => (
                       <tr key={order.id} className="hover:bg-slate-200 dark:hover:bg-[#1f1f2e]/50 transition-colors">
                         <td className="py-2 pl-4">
-                          <div className="font-bold text-slate-900 dark:text-white">{order.symbol}</div>
+                          <button
+                            type="button"
+                            onClick={() => openPairChart(order.symbol)}
+                            title={`Open the ${order.symbol} chart`}
+                            className="font-bold text-slate-900 dark:text-white hover:text-[#e5c07b] underline-offset-2 hover:underline transition-colors text-left"
+                          >{order.symbol}</button>
                           <div className={`text-[9px] font-bold ${order.side === 'BUY' ? 'text-[#10b981]' : 'text-[#ef4444]'}`}>
                             {order.type === 'TPSL' ? (order.side === 'SELL' ? 'EXIT LONG' : 'EXIT SHORT') : order.side === 'BUY' ? 'LONG' : 'SHORT'}{order.type !== 'TPSL' && order.leverage > 0 ? ` ${Number(order.leverage).toLocaleString(undefined, { maximumFractionDigits: 2 })}x` : ''}
                           </div>
