@@ -81,25 +81,25 @@ function TokenSelector({
             initial={{ opacity: 0, scale: 0.95, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 10 }}
-            className="relative w-full max-w-[420px] bg-white dark:bg-[#13131a] border border-slate-200 dark:border-[#1f1f2e] rounded-3xl overflow-hidden shadow-2xl flex flex-col"
+            className="relative w-full max-w-[420px] bg-white dark:bg-[#14253d] border border-slate-200 dark:border-[#1f2f44] rounded-3xl overflow-hidden shadow-2xl flex flex-col"
             style={{ maxHeight: '85vh' }}
           >
             {/* Header */}
-            <div className="flex items-start justify-between p-5 pb-4 border-b border-slate-100 dark:border-[#1f1f2e]">
+            <div className="flex items-start justify-between p-5 pb-4 border-b border-slate-100 dark:border-[#1f2f44]">
               <div>
                 <h2 className="text-lg font-bold text-slate-900 dark:text-white">Select a token</h2>
-                <p className="text-xs text-slate-500 dark:text-[#8a8a9e] mt-0.5">{tokens.length} listed tokens</p>
+                <p className="text-xs text-slate-500 dark:text-[#94a3b8] mt-0.5">{tokens.length} listed tokens</p>
               </div>
               <button 
                 onClick={() => setOpen(false)}
-                className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-[#1f1f2e] dark:bg-[#1f1f2e] text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 dark:text-slate-200 transition-colors cursor-pointer"
+                className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-[#1f2f44] dark:bg-[#1f2f44] text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 dark:text-slate-200 transition-colors cursor-pointer"
               >
                 <X size={18} />
               </button>
             </div>
 
             {/* Search Bar */}
-            <div className="p-4 bg-slate-50/50 dark:bg-[#0c0c10]/50">
+            <div className="p-4 bg-slate-50/50 dark:bg-[#0d1b2f]/50">
               <div className="relative flex items-center">
                 <Search size={16} className="absolute left-3.5 text-slate-400 dark:text-slate-500" />
                 <input 
@@ -107,7 +107,7 @@ function TokenSelector({
                   placeholder="Search name or paste address..." 
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="w-full bg-white dark:bg-[#13131a] text-slate-900 dark:text-white text-sm pl-10 pr-4 py-3 rounded-xl outline-none border border-slate-200 dark:border-[#1f1f2e] focus:border-[#3b82f6]/50 focus:ring-2 focus:ring-[#3b82f6]/20 transition-all placeholder:text-slate-400 dark:text-slate-500"
+                  className="w-full bg-white dark:bg-[#14253d] text-slate-900 dark:text-white text-sm pl-10 pr-4 py-3 rounded-xl outline-none border border-slate-200 dark:border-[#1f2f44] focus:border-[#3b82f6]/50 focus:ring-2 focus:ring-[#3b82f6]/20 transition-all placeholder:text-slate-400 dark:text-slate-500"
                   autoFocus
                 />
               </div>
@@ -132,7 +132,7 @@ function TokenSelector({
                         onChange(t.symbol); 
                         setOpen(false); 
                       }}
-                      className={`w-full flex items-center justify-between p-3 rounded-2xl transition-all text-left ${isSelected ? 'bg-[#3b82f6]/5 cursor-default' : 'hover:bg-slate-100 dark:hover:bg-[#1f1f2e] dark:bg-[#1f1f2e] cursor-pointer'}`}
+                      className={`w-full flex items-center justify-between p-3 rounded-2xl transition-all text-left ${isSelected ? 'bg-[#3b82f6]/5 cursor-default' : 'hover:bg-slate-100 dark:hover:bg-[#1f2f44] dark:bg-[#1f2f44] cursor-pointer'}`}
                     >
                       <div className="flex items-center gap-3.5">
                         <div className="relative">
@@ -146,7 +146,7 @@ function TokenSelector({
                               {t.symbol[0]}
                             </span>
                           )}
-                          <div className="absolute -bottom-0.5 -right-0.5 bg-white dark:bg-[#13131a] rounded-full p-0.5 shadow-sm">
+                          <div className="absolute -bottom-0.5 -right-0.5 bg-white dark:bg-[#14253d] rounded-full p-0.5 shadow-sm">
                             <div className="w-4 h-4 bg-[#3b82f6] rounded-full flex items-center justify-center">
                               <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
                             </div>
@@ -154,7 +154,7 @@ function TokenSelector({
                         </div>
                         <div className="flex flex-col items-start">
                           <span className="text-sm font-bold text-slate-900 dark:text-white leading-tight">{t.symbol}</span>
-                          <span className="text-[11px] font-medium text-slate-500 dark:text-[#8a8a9e] mt-0.5">{t.name}</span>
+                          <span className="text-[11px] font-medium text-slate-500 dark:text-[#94a3b8] mt-0.5">{t.name}</span>
                         </div>
                       </div>
                       
@@ -194,7 +194,7 @@ function TokenSelector({
     <>
       <button
         onClick={() => { setOpen(true); setSearch(''); }}
-        className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-[#1f1f2e] hover:bg-white dark:hover:bg-[#13131a] dark:bg-[#13131a] border border-[#232330]/20 dark:border-white/10 hover:border-[#8b5cf6]/40 transition-all cursor-pointer shadow-sm"
+        className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-[#1f2f44] hover:bg-white dark:hover:bg-[#14253d] dark:bg-[#14253d] border border-[#22344c]/20 dark:border-white/10 hover:border-[#8b5cf6]/40 transition-all cursor-pointer shadow-sm"
       >
         {token.icon ? (
           <img src={token.icon} alt={token.symbol} className="w-5 h-5 rounded-full shadow-sm" />
@@ -207,7 +207,7 @@ function TokenSelector({
           </span>
         )}
         <span className="text-sm font-bold text-slate-900 dark:text-white">{token.symbol.substring(0, 8)}</span>
-        <ChevronDown size={14} className="text-slate-500 dark:text-[#8a8a9e]" />
+        <ChevronDown size={14} className="text-slate-500 dark:text-[#94a3b8]" />
       </button>
 
       {mounted && typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent}
@@ -607,11 +607,11 @@ export default function SwapView() {
           <div className="flex items-center justify-between">
             <div>
               <h1 className="text-xl font-extrabold text-slate-900 dark:text-white tracking-wide">Swap</h1>
-              <p className="text-xs text-slate-500 dark:text-[#8a8a9e] mt-0.5">Instant token swaps on Arc Mainnet</p>
+              <p className="text-xs text-slate-500 dark:text-[#94a3b8] mt-0.5">Instant token swaps on Arc Mainnet</p>
             </div>
             <button
               onClick={() => setShowSettings(!showSettings)}
-              className={`p-2.5 rounded-xl border transition-all cursor-pointer ${showSettings ? 'bg-[#8b5cf6]/15 border-[#8b5cf6]/40 text-[#8b5cf6]' : 'bg-white dark:bg-[#13131a] border-slate-200 dark:border-[#1f1f2e] text-slate-500 dark:text-[#8a8a9e] hover:text-slate-900 dark:hover:text-white dark:text-white hover:border-[#8b5cf6]/40 shadow-sm'}`}
+              className={`p-2.5 rounded-xl border transition-all cursor-pointer ${showSettings ? 'bg-[#8b5cf6]/15 border-[#8b5cf6]/40 text-[#8b5cf6]' : 'bg-white dark:bg-[#14253d] border-slate-200 dark:border-[#1f2f44] text-slate-500 dark:text-[#94a3b8] hover:text-slate-900 dark:hover:text-white dark:text-white hover:border-[#8b5cf6]/40 shadow-sm'}`}
             >
               <Settings size={18} />
             </button>
@@ -626,19 +626,19 @@ export default function SwapView() {
                 exit={{ height: 0, opacity: 0 }}
                 className="overflow-hidden"
               >
-                <div className="bg-white dark:bg-[#13131a] border border-slate-200 dark:border-[#1f1f2e] rounded-3xl p-5 space-y-5 shadow-lg">
+                <div className="bg-white dark:bg-[#14253d] border border-slate-200 dark:border-[#1f2f44] rounded-3xl p-5 space-y-5 shadow-lg">
                   <div className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">Advanced Settings</div>
                   
                   {/* Slippage */}
                   <div>
-                    <div className="text-[10px] text-slate-500 dark:text-[#8a8a9e] mb-2 font-bold uppercase tracking-wide">Max Slippage</div>
+                    <div className="text-[10px] text-slate-500 dark:text-[#94a3b8] mb-2 font-bold uppercase tracking-wide">Max Slippage</div>
                     <div className="flex gap-2">
                       {['0.1', '0.5', '1.0'].map(s => (
                         <button
                           key={s}
                           onClick={() => setSlippage(s)}
                           className={`flex-1 py-2 text-xs font-bold rounded-xl border transition-all cursor-pointer ${
-                            slippage === s ? 'bg-[#8b5cf6]/20 border-[#8b5cf6]/50 text-[#8b5cf6] shadow-[0_0_10px_rgba(139,92,246,0.1)]' : 'bg-slate-50 dark:bg-[#0c0c10] border-slate-200 dark:border-[#1f1f2e] text-slate-500 dark:text-[#8a8a9e] hover:bg-slate-100 dark:hover:bg-[#1f1f2e]'
+                            slippage === s ? 'bg-[#8b5cf6]/20 border-[#8b5cf6]/50 text-[#8b5cf6] shadow-[0_0_10px_rgba(139,92,246,0.1)]' : 'bg-slate-50 dark:bg-[#0d1b2f] border-slate-200 dark:border-[#1f2f44] text-slate-500 dark:text-[#94a3b8] hover:bg-slate-100 dark:hover:bg-[#1f2f44]'
                           }`}
                         >
                           {s}%
@@ -648,9 +648,9 @@ export default function SwapView() {
                         <input
                           value={slippage}
                           onChange={e => setSlippage(e.target.value)}
-                          className="w-full h-full bg-slate-50 dark:bg-[#0c0c10] border border-slate-200 dark:border-[#1f1f2e] focus:border-[#8b5cf6]/40 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white number-mono outline-none text-right pr-6 focus:ring-2 focus:ring-[#8b5cf6]/10 transition-all"
+                          className="w-full h-full bg-slate-50 dark:bg-[#0d1b2f] border border-slate-200 dark:border-[#1f2f44] focus:border-[#8b5cf6]/40 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white number-mono outline-none text-right pr-6 focus:ring-2 focus:ring-[#8b5cf6]/10 transition-all"
                         />
-                        <span className="absolute right-3 top-[50%] -translate-y-[50%] text-xs text-slate-500 dark:text-[#8a8a9e] font-bold">%</span>
+                        <span className="absolute right-3 top-[50%] -translate-y-[50%] text-xs text-slate-500 dark:text-[#94a3b8] font-bold">%</span>
                       </div>
                     </div>
                   </div>
@@ -661,7 +661,7 @@ export default function SwapView() {
           </AnimatePresence>
 
           {/* Swap Box Container */}
-          <div className="bg-white dark:bg-[#13131a] border border-slate-200 dark:border-[#1f1f2e] rounded-[32px] p-2 shadow-2xl relative overflow-hidden group/swapbox">
+          <div className="bg-white dark:bg-[#14253d] border border-slate-200 dark:border-[#1f2f44] rounded-[32px] p-2 shadow-2xl relative overflow-hidden group/swapbox">
             
             {/* Background glow effects */}
             <div className="absolute top-0 right-0 w-64 h-64 bg-[#3b82f6]/5 rounded-full blur-3xl pointer-events-none group-hover/swapbox:bg-[#3b82f6]/10 transition-colors duration-700" />
@@ -669,9 +669,9 @@ export default function SwapView() {
 
             <div className="relative z-10 flex flex-col gap-1">
               {/* YOU PAY PANEL */}
-              <div className="bg-slate-50/80 dark:bg-[#0c0c10]/80 border border-transparent focus-within:border-[#8b5cf6]/30 focus-within:bg-white dark:focus-within:bg-[#13131a] rounded-[24px] p-5 transition-all hover:bg-slate-100/50 dark:hover:bg-[#1f1f2e]/30">
+              <div className="bg-slate-50/80 dark:bg-[#0d1b2f]/80 border border-transparent focus-within:border-[#8b5cf6]/30 focus-within:bg-white dark:focus-within:bg-[#14253d] rounded-[24px] p-5 transition-all hover:bg-slate-100/50 dark:hover:bg-[#1f2f44]/30">
                 <div className="flex justify-between items-center text-xs mb-4">
-                  <span className="text-slate-500 dark:text-[#8a8a9e] font-bold tracking-widest uppercase text-[10px]">You Pay</span>
+                  <span className="text-slate-500 dark:text-[#94a3b8] font-bold tracking-widest uppercase text-[10px]">You Pay</span>
                   <div className="flex items-center gap-1.5">
                     <span className="text-slate-400 dark:text-slate-500">Balance:</span>
                     <span className="text-slate-900 dark:text-white font-bold number-mono">
@@ -694,7 +694,7 @@ export default function SwapView() {
                     placeholder="0"
                     value={fromAmount}
                     onChange={e => setFromAmount(e.target.value)}
-                    className="w-full bg-transparent text-4xl font-black text-slate-900 dark:text-white number-mono outline-none placeholder-slate-300 dark:placeholder-[#2a2a3a]"
+                    className="w-full bg-transparent text-4xl font-black text-slate-900 dark:text-white number-mono outline-none placeholder-slate-300 dark:placeholder-[#2b3d56]"
                   />
                   <div className="shrink-0">
                     <TokenSelector value={fromToken} onChange={setFromToken} exclude={toToken} tokens={dynamicTokens} />
@@ -702,7 +702,7 @@ export default function SwapView() {
                 </div>
 
                 {parsed > 0 && (
-                  <div className="text-[12px] font-medium text-slate-500 dark:text-[#8a8a9e] number-mono mt-3">
+                  <div className="text-[12px] font-medium text-slate-500 dark:text-[#94a3b8] number-mono mt-3">
                     ≈ ${(parsed * fromPrice).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </div>
                 )}
@@ -717,16 +717,16 @@ export default function SwapView() {
                     setToToken(prev);
                     setFromAmount('');
                   }}
-                  className="p-2.5 rounded-2xl bg-white dark:bg-[#1f1f2e] border-4 border-white dark:border-[#13131a] hover:bg-slate-50 dark:hover:bg-[#2a2a3a] text-slate-400 hover:text-[#8b5cf6] transition-all cursor-pointer shadow-md hover:shadow-xl hover:scale-105 active:scale-95 group"
+                  className="p-2.5 rounded-2xl bg-white dark:bg-[#1f2f44] border-4 border-white dark:border-[#14253d] hover:bg-slate-50 dark:hover:bg-[#2b3d56] text-slate-400 hover:text-[#8b5cf6] transition-all cursor-pointer shadow-md hover:shadow-xl hover:scale-105 active:scale-95 group"
                 >
                   <ArrowUpDown size={18} className="group-hover:rotate-180 transition-transform duration-500 ease-out" />
                 </button>
               </div>
 
               {/* YOU RECEIVE PANEL */}
-              <div className="bg-slate-50/80 dark:bg-[#0c0c10]/80 border border-transparent rounded-[24px] p-5 transition-all hover:bg-slate-100/50 dark:hover:bg-[#1f1f2e]/30 mt-1">
+              <div className="bg-slate-50/80 dark:bg-[#0d1b2f]/80 border border-transparent rounded-[24px] p-5 transition-all hover:bg-slate-100/50 dark:hover:bg-[#1f2f44]/30 mt-1">
                 <div className="flex justify-between items-center text-xs mb-4">
-                  <span className="text-slate-500 dark:text-[#8a8a9e] font-bold tracking-widest uppercase text-[10px]">You Receive</span>
+                  <span className="text-slate-500 dark:text-[#94a3b8] font-bold tracking-widest uppercase text-[10px]">You Receive</span>
                   <div className="flex items-center gap-1.5">
                     <span className="text-slate-400 dark:text-slate-500">Balance:</span>
                     <span className="text-slate-900 dark:text-white font-bold number-mono">
@@ -745,7 +745,7 @@ export default function SwapView() {
                 </div>
 
                 {received > 0 && (
-                  <div className="text-[12px] font-medium text-slate-500 dark:text-[#8a8a9e] number-mono mt-3">
+                  <div className="text-[12px] font-medium text-slate-500 dark:text-[#94a3b8] number-mono mt-3">
                     ≈ ${(received * toPrice).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </div>
                 )}
@@ -763,23 +763,23 @@ export default function SwapView() {
                   className="px-4"
                 >
                   <div className="py-4 text-xs space-y-3">
-                    <div className="flex justify-between text-slate-500 dark:text-[#8a8a9e]">
+                    <div className="flex justify-between text-slate-500 dark:text-[#94a3b8]">
                       <span className="font-medium">Exchange Rate</span>
                       <span className="text-slate-900 dark:text-white number-mono font-bold">
                         1 {fromToken} = {displayExchangeRate} {toToken}
                       </span>
                     </div>
-                    <div className="flex justify-between text-slate-500 dark:text-[#8a8a9e]">
+                    <div className="flex justify-between text-slate-500 dark:text-[#94a3b8]">
                       <span className="font-medium">Price Impact</span>
                       <span className="text-[#10b981] font-bold">&lt; 0.05%</span>
                     </div>
-                    <div className="flex justify-between text-slate-500 dark:text-[#8a8a9e]">
+                    <div className="flex justify-between text-slate-500 dark:text-[#94a3b8]">
                       <span className="font-medium">Minimum Received</span>
                       <span className="text-slate-900 dark:text-white number-mono font-bold">
                         {formatTokenAmount(received * (1 - parseFloat(slippage)/100))} {toToken}
                       </span>
                     </div>
-                    <div className="flex justify-between text-slate-500 dark:text-[#8a8a9e]">
+                    <div className="flex justify-between text-slate-500 dark:text-[#94a3b8]">
                       <span className="font-medium">Network Fee</span>
                       <span className="text-slate-900 dark:text-white number-mono font-bold flex items-center gap-1">
                         <Zap size={12} className="text-[#8b5cf6]"/> ~0.0012 ARC
@@ -798,11 +798,11 @@ export default function SwapView() {
                   disabled={isSwapping || parsed <= 0 || parsed > fromBalance || isQuoting}
                   className={`relative w-full py-4 rounded-[20px] font-black text-sm transition-all overflow-hidden cursor-pointer ${
                     isSwapping || isQuoting
-                      ? 'bg-slate-100 dark:bg-[#1f1f2e] text-slate-500 dark:text-[#8a8a9e] cursor-not-allowed'
+                      ? 'bg-slate-100 dark:bg-[#1f2f44] text-slate-500 dark:text-[#94a3b8] cursor-not-allowed'
                       : parsed > fromBalance
                       ? 'bg-red-500/10 text-[#ef4444] cursor-not-allowed border border-red-500/20'
                       : parsed <= 0
-                      ? 'bg-slate-100 dark:bg-[#1f1f2e] text-slate-400 dark:text-slate-500 cursor-not-allowed'
+                      ? 'bg-slate-100 dark:bg-[#1f2f44] text-slate-400 dark:text-slate-500 cursor-not-allowed'
                       : 'bg-gradient-to-r from-[#3b82f6] to-[#8b5cf6] hover:from-[#4f8ff7] hover:to-[#996cf7] text-white shadow-[0_0_25px_rgba(139,92,246,0.35)] hover:shadow-[0_0_35px_rgba(139,92,246,0.5)] transform hover:-translate-y-0.5'
                   }`}
                 >
@@ -857,7 +857,7 @@ export default function SwapView() {
               initial={{ scale: 0.95, opacity: 0, y: 20 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.95, opacity: 0, y: 20 }}
-              className="relative w-full max-w-sm rounded-3xl bg-white dark:bg-[#13131a] border border-slate-200 dark:border-[#1f1f2e] p-6 shadow-2xl z-10 text-center flex flex-col items-center overflow-hidden"
+              className="relative w-full max-w-sm rounded-3xl bg-white dark:bg-[#14253d] border border-slate-200 dark:border-[#1f2f44] p-6 shadow-2xl z-10 text-center flex flex-col items-center overflow-hidden"
             >
               <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-[#3b82f6] to-[#8b5cf6]" />
               
@@ -873,11 +873,11 @@ export default function SwapView() {
               </div>
 
               <h3 className="text-xl font-black text-slate-900 dark:text-white tracking-tight mb-1">Swap Successful</h3>
-              <p className="text-sm text-slate-500 dark:text-[#8a8a9e] mb-6">
+              <p className="text-sm text-slate-500 dark:text-[#94a3b8] mb-6">
                 <span className="font-bold text-slate-900 dark:text-white">{txModalData.fromAmt} {txModalData.from}</span> has been converted to <span className="font-bold text-[#10b981]">{txModalData.toAmt} {txModalData.to}</span>
               </p>
 
-              <div className="w-full bg-slate-50 dark:bg-[#0c0c10] border border-slate-100 dark:border-[#1f1f2e] p-3 rounded-2xl text-left mb-6 shadow-sm">
+              <div className="w-full bg-slate-50 dark:bg-[#0d1b2f] border border-slate-100 dark:border-[#1f2f44] p-3 rounded-2xl text-left mb-6 shadow-sm">
                 <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mb-1">Transaction Hash</div>
                 <div className="text-xs text-[#8b5cf6] font-mono break-all font-medium">
                   {txModalData.hash}

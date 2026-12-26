@@ -137,7 +137,7 @@ function TradingViewChart({ symbol, timeframe = '60', lines = [], markers = [], 
         autosize: true,
         theme: mode,
         overrides: {
-          'paneProperties.background': isDarkMode ? '#13131a' : '#ffffff',
+          'paneProperties.background': isDarkMode ? '#14253d' : '#ffffff',
           'paneProperties.backgroundType': 'solid',
           // Show the time left until the current candle closes. Users can switch it off
           // in the chart settings, and the choice is remembered after a refresh.
@@ -153,7 +153,7 @@ function TradingViewChart({ symbol, timeframe = '60', lines = [], markers = [], 
         try { await widget.changeTheme(mode); } catch { /* the theme option already set it */ }
         try {
           widget.applyOverrides({
-            'paneProperties.background': isDarkMode ? '#13131a' : '#ffffff',
+            'paneProperties.background': isDarkMode ? '#14253d' : '#ffffff',
             'paneProperties.backgroundType': 'solid',
           });
         } catch { /* ignore */ }
@@ -270,12 +270,12 @@ function TradingViewChart({ symbol, timeframe = '60', lines = [], markers = [], 
   }, [ready, signature]);
 
   const pill = (active: boolean) =>
-    `px-2 py-0.5 rounded-md text-[10px] font-bold border transition-colors ${active ? 'bg-[#e5c07b]/15 text-[#e5c07b] border-[#e5c07b]/40' : 'bg-transparent text-slate-500 dark:text-[#8a8a9e] border-slate-200 dark:border-[#1f1f2e] hover:text-slate-800 dark:hover:text-white'}`;
+    `px-2 py-0.5 rounded-md text-[10px] font-bold border transition-colors ${active ? 'bg-[#e5c07b]/15 text-[#e5c07b] border-[#e5c07b]/40' : 'bg-transparent text-slate-500 dark:text-[#94a3b8] border-slate-200 dark:border-[#1f2f44] hover:text-slate-800 dark:hover:text-white'}`;
 
   return (
     <div className={"w-full h-full relative flex flex-col"}>
       <div className="flex items-center gap-1.5 px-2 pb-1">
-        <span className="text-[10px] uppercase tracking-wide text-slate-500 dark:text-[#8a8a9e] mr-1">Chart lines</span>
+        <span className="text-[10px] uppercase tracking-wide text-slate-500 dark:text-[#94a3b8] mr-1">Chart lines</span>
         <button type="button" onClick={() => setToggle('mark')} className={pill(toggles.mark)}>Mark</button>
         <button type="button" onClick={() => setToggle('index')} className={pill(toggles.index)}>Index</button>
         <button type="button" onClick={() => setToggle('trades')} className={pill(toggles.trades)}>My trades</button>

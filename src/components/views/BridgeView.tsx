@@ -368,7 +368,7 @@ export default function BridgeView() {
       <div className="absolute inset-0 bg-[#f7f5ff] -z-10 overflow-hidden">
         <div className="absolute top-[0%] left-[10%] w-[60%] h-[60%] bg-[#e3dcff] blur-[100px] rounded-full opacity-60 mix-blend-multiply" />
         <div className="absolute bottom-[0%] right-[10%] w-[50%] h-[50%] bg-[#f0ebff] blur-[100px] rounded-full opacity-80 mix-blend-multiply" />
-        <div className="absolute top-[20%] right-[30%] w-[40%] h-[40%] bg-white dark:bg-[#13131a] blur-[80px] rounded-full opacity-90" />
+        <div className="absolute top-[20%] right-[30%] w-[40%] h-[40%] bg-white dark:bg-[#14253d] blur-[80px] rounded-full opacity-90" />
       </div>
 
       <div className="w-full max-w-[900px] flex gap-8 items-start justify-center">
@@ -376,7 +376,7 @@ export default function BridgeView() {
         <motion.div 
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="w-full max-w-[440px] bg-white dark:bg-[#13131a]/70 backdrop-blur-xl rounded-[32px] p-5 shadow-[0_8px_40px_rgba(0,0,0,0.06)] border border-white dark:border-[#1f1f2e]"
+          className="w-full max-w-[440px] bg-white dark:bg-[#14253d]/70 backdrop-blur-xl rounded-[32px] p-5 shadow-[0_8px_40px_rgba(0,0,0,0.06)] border border-white dark:border-[#1f2f44]"
         >
           {/* Header */}
           <div className="flex justify-center items-center mb-6">
@@ -394,9 +394,9 @@ export default function BridgeView() {
                 className="space-y-3"
               >
                 {/* FROM CARD */}
-                <div className="bg-white dark:bg-[#13131a]/80 rounded-[24px] p-4 border border-slate-100 dark:border-[#1f1f2e] shadow-[0_2px_10px_rgba(0,0,0,0.02)] relative z-10 transition-shadow hover:shadow-[0_4px_16px_rgba(0,0,0,0.04)]">
+                <div className="bg-white dark:bg-[#14253d]/80 rounded-[24px] p-4 border border-slate-100 dark:border-[#1f2f44] shadow-[0_2px_10px_rgba(0,0,0,0.02)] relative z-10 transition-shadow hover:shadow-[0_4px_16px_rgba(0,0,0,0.04)]">
                   <div className="flex justify-between items-center mb-3">
-                    <span className="text-[13px] font-semibold text-slate-500 dark:text-[#8a8a9e]">From</span>
+                    <span className="text-[13px] font-semibold text-slate-500 dark:text-[#94a3b8]">From</span>
                     <div className="flex items-center gap-2">
                       <span className="text-[12px] font-medium text-slate-400 dark:text-slate-500">
                         Balance: {(currentBalance || 0).toFixed(4)}
@@ -411,7 +411,7 @@ export default function BridgeView() {
                   </div>
 
                   <div className="flex flex-col gap-3">
-                    <div className="relative rounded-[16px] bg-slate-50 dark:bg-[#0c0c10] border border-slate-100 dark:border-[#1f1f2e] hover:border-blue-100 transition-colors">
+                    <div className="relative rounded-[16px] bg-slate-50 dark:bg-[#0d1b2f] border border-slate-100 dark:border-[#1f2f44] hover:border-blue-100 transition-colors">
                       <select
                         value={fromNet}
                         onChange={(e) => {
@@ -433,7 +433,7 @@ export default function BridgeView() {
                     </div>
                     
                     <div className="flex items-center justify-between mt-1">
-                      <div className="flex items-center gap-2.5 bg-slate-50 dark:bg-[#0c0c10] border border-slate-100 dark:border-[#1f1f2e] rounded-full px-3 py-1.5 shrink-0">
+                      <div className="flex items-center gap-2.5 bg-slate-50 dark:bg-[#0d1b2f] border border-slate-100 dark:border-[#1f2f44] rounded-full px-3 py-1.5 shrink-0">
                         <div className="w-6 h-6 bg-blue-100 rounded-full flex items-center justify-center">
                           <span className="text-blue-600 text-[11px] font-bold">$</span>
                         </div>
@@ -454,20 +454,20 @@ export default function BridgeView() {
                 <div className="flex justify-center -my-6 relative z-20 pointer-events-none">
                   <button
                     onClick={reverseDirection}
-                    className="w-10 h-10 rounded-xl bg-white dark:bg-[#13131a] border border-slate-100 dark:border-[#1f1f2e] shadow-md flex items-center justify-center text-slate-400 dark:text-slate-500 hover:text-blue-500 hover:scale-105 pointer-events-auto transition-all active:scale-95"
+                    className="w-10 h-10 rounded-xl bg-white dark:bg-[#14253d] border border-slate-100 dark:border-[#1f2f44] shadow-md flex items-center justify-center text-slate-400 dark:text-slate-500 hover:text-blue-500 hover:scale-105 pointer-events-auto transition-all active:scale-95"
                   >
                     <ArrowDownUp size={16} />
                   </button>
                 </div>
 
                 {/* TO CARD */}
-                <div className="bg-white dark:bg-[#13131a]/80 rounded-[24px] p-4 border border-slate-100 dark:border-[#1f1f2e] shadow-[0_2px_10px_rgba(0,0,0,0.02)] relative z-10 transition-shadow hover:shadow-[0_4px_16px_rgba(0,0,0,0.04)]">
+                <div className="bg-white dark:bg-[#14253d]/80 rounded-[24px] p-4 border border-slate-100 dark:border-[#1f2f44] shadow-[0_2px_10px_rgba(0,0,0,0.02)] relative z-10 transition-shadow hover:shadow-[0_4px_16px_rgba(0,0,0,0.04)]">
                   <div className="flex justify-between items-center mb-3">
-                    <span className="text-[13px] font-semibold text-slate-500 dark:text-[#8a8a9e]">To</span>
+                    <span className="text-[13px] font-semibold text-slate-500 dark:text-[#94a3b8]">To</span>
                   </div>
 
                   <div className="flex flex-col gap-3">
-                    <div className="relative rounded-[16px] bg-slate-50 dark:bg-[#0c0c10] border border-slate-100 dark:border-[#1f1f2e] hover:border-blue-100 transition-colors">
+                    <div className="relative rounded-[16px] bg-slate-50 dark:bg-[#0d1b2f] border border-slate-100 dark:border-[#1f2f44] hover:border-blue-100 transition-colors">
                       <select
                         value={toNet}
                         onChange={(e) => {
@@ -489,7 +489,7 @@ export default function BridgeView() {
                     </div>
                     
                     <div className="flex items-center justify-between mt-1">
-                      <div className="flex items-center gap-2.5 bg-slate-50 dark:bg-[#0c0c10] border border-slate-100 dark:border-[#1f1f2e] rounded-full px-3 py-1.5 shrink-0 opacity-80">
+                      <div className="flex items-center gap-2.5 bg-slate-50 dark:bg-[#0d1b2f] border border-slate-100 dark:border-[#1f2f44] rounded-full px-3 py-1.5 shrink-0 opacity-80">
                         <div className="w-6 h-6 bg-blue-100 rounded-full flex items-center justify-center">
                           <span className="text-blue-600 text-[11px] font-bold">$</span>
                         </div>
@@ -521,15 +521,15 @@ export default function BridgeView() {
                      <span className="text-[11px] font-bold text-green-500">CCTP Fast Transfer</span>
                    </div>
                    {feeText && (
-                     <p className="text-center text-[11px] font-semibold text-slate-500 dark:text-[#8a8a9e] -mt-1 mb-2">{feeText}</p>
+                     <p className="text-center text-[11px] font-semibold text-slate-500 dark:text-[#94a3b8] -mt-1 mb-2">{feeText}</p>
                    )}
                    <button
                      onClick={executeBridge}
                      disabled={!walletConnected || !amount || parseFloat(amount) <= 0}
                      className={`w-full py-4 rounded-[20px] font-bold text-[16px] transition-all flex items-center justify-center gap-2 ${
                        !walletConnected || !amount || parseFloat(amount) <= 0
-                         ? 'bg-slate-100 dark:bg-[#1f1f2e] text-slate-400 dark:text-slate-500 cursor-not-allowed border border-slate-200 dark:border-[#1f1f2e]'
-                         : 'bg-blue-600 text-white dark:text-[#0c0c10] shadow-lg shadow-blue-500/30 hover:bg-blue-700 hover:shadow-blue-500/40 hover:-translate-y-0.5 active:translate-y-0'
+                         ? 'bg-slate-100 dark:bg-[#1f2f44] text-slate-400 dark:text-slate-500 cursor-not-allowed border border-slate-200 dark:border-[#1f2f44]'
+                         : 'bg-blue-600 text-white dark:text-[#0d1b2f] shadow-lg shadow-blue-500/30 hover:bg-blue-700 hover:shadow-blue-500/40 hover:-translate-y-0.5 active:translate-y-0'
                      }`}
                    >
                      {!walletConnected ? (
@@ -547,7 +547,7 @@ export default function BridgeView() {
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.95 }}
                 transition={{ duration: 0.2 }}
-                className="bg-white dark:bg-[#13131a] rounded-[24px] p-6 border border-slate-100 dark:border-[#1f1f2e] shadow-[0_2px_20px_rgba(0,0,0,0.04)]"
+                className="bg-white dark:bg-[#14253d] rounded-[24px] p-6 border border-slate-100 dark:border-[#1f2f44] shadow-[0_2px_20px_rgba(0,0,0,0.04)]"
               >
                 <div className="text-center mb-6">
                   <div className="w-16 h-16 bg-blue-50 dark:bg-blue-950/40 rounded-full flex items-center justify-center mx-auto mb-3">
@@ -560,7 +560,7 @@ export default function BridgeView() {
                   <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">
                     {step === 'SUCCESS' ? 'Bridge Complete!' : 'Cross-Chain Bridge in Progress'}
                   </h3>
-                  <p className="text-slate-500 dark:text-[#8a8a9e] text-sm font-medium mt-1">
+                  <p className="text-slate-500 dark:text-[#94a3b8] text-sm font-medium mt-1">
                     {amount} USDC from {fromNet} to {toNet}
                   </p>
                 </div>

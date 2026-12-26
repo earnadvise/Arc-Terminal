@@ -20,7 +20,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="h-full bg-white dark:bg-[#030304]">
+    <html lang="en" className="h-full bg-white dark:bg-[#08111f]">
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
@@ -29,7 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           rel="stylesheet"
         />
       </head>
-      <body className="min-h-full flex flex-col antialiased bg-white dark:bg-[#030304] text-slate-900 dark:text-[#f4f4f7] selection:bg-[#8b5cf6]/30">
+      <body className="min-h-full flex flex-col antialiased bg-white dark:bg-[#08111f] text-slate-900 dark:text-[#f9faf3] selection:bg-[#8b5cf6]/30">
         <UnifiedBalanceProvider>
           <AppStateProvider><ExtendedProvider>{children}<ReferralCapture /></ExtendedProvider></AppStateProvider>
         </UnifiedBalanceProvider>

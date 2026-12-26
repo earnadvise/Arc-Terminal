@@ -78,7 +78,7 @@ export default function ReferralCapture() {
 
   return (
     <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] max-w-md">
-      <div className="flex items-center gap-3 rounded-2xl border border-[#e5c07b]/30 bg-white/95 dark:bg-[#13131a]/95 backdrop-blur px-4 py-3 shadow-xl">
+      <div className="flex items-center gap-3 rounded-2xl border border-[#e5c07b]/30 bg-white/95 dark:bg-[#14253d]/95 backdrop-blur px-4 py-3 shadow-xl">
         <Gift size={18} className="text-[#e5c07b] shrink-0" />
         <div className="flex-1 min-w-0">
           <p className="text-sm text-slate-700 dark:text-slate-200 text-pretty">

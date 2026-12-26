@@ -187,27 +187,27 @@ export default function EarnView() {
             <Layers className="text-[#8b5cf6]" size={24} />
             Arc Earn
           </h1>
-          <p className="text-sm text-slate-500 dark:text-[#8a8a9e]">
+          <p className="text-sm text-slate-500 dark:text-[#94a3b8]">
             Access curated, embedded lending opportunities across top DeFi protocols like Morpho.
           </p>
         </div>
         <button 
           onClick={fetchVaults}
           disabled={loading}
-          className="p-2 rounded-lg bg-white dark:bg-[#13131a] border border-slate-200 dark:border-[#1f1f2e] text-slate-500 hover:text-slate-800 dark:hover:text-white transition-colors"
+          className="p-2 rounded-lg bg-white dark:bg-[#14253d] border border-slate-200 dark:border-[#1f2f44] text-slate-500 hover:text-slate-800 dark:hover:text-white transition-colors"
         >
           <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
         </button>
       </div>
 
       {/* TABS */}
-      <div className="flex p-1 bg-slate-100 dark:bg-[#13131a] rounded-xl border border-slate-200 dark:border-[#1f1f2e] w-fit">
+      <div className="flex p-1 bg-slate-100 dark:bg-[#14253d] rounded-xl border border-slate-200 dark:border-[#1f2f44] w-fit">
         <button 
           onClick={() => setActiveTab('Discover')}
           className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${
             activeTab === 'Discover' 
-              ? 'bg-white dark:bg-[#1f1f2e] text-slate-900 dark:text-white shadow-sm' 
-              : 'text-slate-500 hover:text-slate-700 dark:text-[#8a8a9e] dark:hover:text-slate-300'
+              ? 'bg-white dark:bg-[#1f2f44] text-slate-900 dark:text-white shadow-sm' 
+              : 'text-slate-500 hover:text-slate-700 dark:text-[#94a3b8] dark:hover:text-slate-300'
           }`}
         >
           Discover Vaults
@@ -216,8 +216,8 @@ export default function EarnView() {
           onClick={() => setActiveTab('Portfolio')}
           className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${
             activeTab === 'Portfolio' 
-              ? 'bg-white dark:bg-[#1f1f2e] text-slate-900 dark:text-white shadow-sm' 
-              : 'text-slate-500 hover:text-slate-700 dark:text-[#8a8a9e] dark:hover:text-slate-300'
+              ? 'bg-white dark:bg-[#1f2f44] text-slate-900 dark:text-white shadow-sm' 
+              : 'text-slate-500 hover:text-slate-700 dark:text-[#94a3b8] dark:hover:text-slate-300'
           }`}
         >
           My Positions
@@ -240,14 +240,14 @@ export default function EarnView() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           
           {activeTab === 'Discover' && vaults.length === 0 && (
-             <div className="col-span-full py-20 flex flex-col items-center justify-center gap-3 text-slate-400 border border-dashed rounded-2xl border-slate-300 dark:border-[#2a2a3b]">
+             <div className="col-span-full py-20 flex flex-col items-center justify-center gap-3 text-slate-400 border border-dashed rounded-2xl border-slate-300 dark:border-[#2b3d56]">
                <Activity size={32} className="opacity-50" />
                <span className="text-sm font-medium text-slate-500">No vaults currently found on Arc Mainnet.</span>
              </div>
           )}
 
           {activeTab === 'Discover' && vaults.map((v, i) => (
-            <div key={i} className="bg-white dark:bg-[#13131a] rounded-2xl border border-slate-200 dark:border-[#1f1f2e] p-5 shadow-sm flex flex-col justify-between">
+            <div key={i} className="bg-white dark:bg-[#14253d] rounded-2xl border border-slate-200 dark:border-[#1f2f44] p-5 shadow-sm flex flex-col justify-between">
               <div>
                 <div className="flex justify-between items-start mb-4">
                   <div className="flex items-center gap-2">
@@ -256,7 +256,7 @@ export default function EarnView() {
                     </div>
                     <div>
                       <h3 className="font-bold text-slate-900 dark:text-white text-sm">{v.name || 'Unnamed Vault'}</h3>
-                      <p className="text-xs text-slate-500 dark:text-[#8a8a9e]">Protocol: {v.protocol}</p>
+                      <p className="text-xs text-slate-500 dark:text-[#94a3b8]">Protocol: {v.protocol}</p>
                     </div>
                   </div>
                   <div className="px-2 py-1 bg-[#10b981]/10 text-[#10b981] rounded text-[10px] font-bold uppercase">
@@ -266,11 +266,11 @@ export default function EarnView() {
                 
                 <div className="grid grid-cols-2 gap-4 mb-6">
                   <div>
-                    <p className="text-xs text-slate-500 dark:text-[#8a8a9e] mb-1">Current APY</p>
+                    <p className="text-xs text-slate-500 dark:text-[#94a3b8] mb-1">Current APY</p>
                     <p className="text-lg font-black text-[#10b981]">{(v.currentApy * 100).toFixed(2)}%</p>
                   </div>
                   <div>
-                    <p className="text-xs text-slate-500 dark:text-[#8a8a9e] mb-1">Asset</p>
+                    <p className="text-xs text-slate-500 dark:text-[#94a3b8] mb-1">Asset</p>
                     <p className="text-lg font-black text-slate-900 dark:text-white">{v.asset}</p>
                   </div>
                 </div>
@@ -294,7 +294,7 @@ export default function EarnView() {
 
           {activeTab === 'Portfolio' && (
             positions.length === 0 ? (
-              <div className="col-span-full py-20 flex flex-col items-center justify-center gap-3 text-slate-400 border border-dashed rounded-2xl border-slate-300 dark:border-[#2a2a3b]">
+              <div className="col-span-full py-20 flex flex-col items-center justify-center gap-3 text-slate-400 border border-dashed rounded-2xl border-slate-300 dark:border-[#2b3d56]">
                 <Activity size={32} className="opacity-50" />
                 <span className="text-sm font-medium text-slate-500">No active positions found in Earn.</span>
               </div>
@@ -302,7 +302,7 @@ export default function EarnView() {
               positions.map((p, i) => {
                 const vaultRef = vaults.find(v => v.vaultAddress === p.vaultAddress);
                 return (
-                  <div key={i} className="bg-gradient-to-br from-white to-slate-50 dark:from-[#13131a] dark:to-[#1a1a24] rounded-2xl border border-slate-200 dark:border-[#2a2a3b] p-5 shadow-sm">
+                  <div key={i} className="bg-gradient-to-br from-white to-slate-50 dark:from-[#14253d] dark:to-[#192b42] rounded-2xl border border-slate-200 dark:border-[#2b3d56] p-5 shadow-sm">
                     <div className="flex justify-between items-start mb-6">
                       <div className="flex items-center gap-2">
                         <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#10b981] to-[#3b82f6] flex items-center justify-center text-white font-bold text-xs">
@@ -310,12 +310,12 @@ export default function EarnView() {
                         </div>
                         <div>
                           <h3 className="font-bold text-slate-900 dark:text-white text-sm">{p.vaultName || 'Unknown Vault'}</h3>
-                          <p className="text-xs text-slate-500 dark:text-[#8a8a9e] number-mono">{p.asset} • APY: {(p.currentApy * 100).toFixed(2)}%</p>
+                          <p className="text-xs text-slate-500 dark:text-[#94a3b8] number-mono">{p.asset} • APY: {(p.currentApy * 100).toFixed(2)}%</p>
                         </div>
                       </div>
                     </div>
                     
-                    <div className="space-y-3 mb-6 bg-white dark:bg-[#0c0e13] p-3 rounded-xl border border-slate-100 dark:border-[#1f1f2e]">
+                    <div className="space-y-3 mb-6 bg-white dark:bg-[#0d1b2f] p-3 rounded-xl border border-slate-100 dark:border-[#1f2f44]">
                       <div className="flex justify-between items-center">
                         <span className="text-xs text-slate-500">Current Balance</span>
                         <span className="font-black text-slate-900 dark:text-white number-mono text-lg">{p.currentBalance} {p.asset}</span>
@@ -339,7 +339,7 @@ export default function EarnView() {
                           setAmount('');
                           setQuote(null);
                         }}
-                        className="flex-1 py-2 bg-slate-100 dark:bg-[#1f1f2e] hover:bg-slate-200 dark:hover:bg-[#2a2a3b] text-slate-900 dark:text-white rounded-lg font-bold text-xs transition-colors flex items-center justify-center gap-1.5"
+                        className="flex-1 py-2 bg-slate-100 dark:bg-[#1f2f44] hover:bg-slate-200 dark:hover:bg-[#2b3d56] text-slate-900 dark:text-white rounded-lg font-bold text-xs transition-colors flex items-center justify-center gap-1.5"
                       >
                         <ArrowDownCircle size={14} /> Deposit
                       </button>
@@ -351,7 +351,7 @@ export default function EarnView() {
                           setAmount('');
                           setQuote(null);
                         }}
-                        className="flex-1 py-2 bg-slate-100 dark:bg-[#1f1f2e] hover:bg-slate-200 dark:hover:bg-[#2a2a3b] text-slate-900 dark:text-white rounded-lg font-bold text-xs transition-colors flex items-center justify-center gap-1.5"
+                        className="flex-1 py-2 bg-slate-100 dark:bg-[#1f2f44] hover:bg-slate-200 dark:hover:bg-[#2b3d56] text-slate-900 dark:text-white rounded-lg font-bold text-xs transition-colors flex items-center justify-center gap-1.5"
                       >
                         <ArrowUpCircle size={14} /> Withdraw
                       </button>
@@ -367,8 +367,8 @@ export default function EarnView() {
       {/* MODAL OVERLAY */}
       {modalOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-white dark:bg-[#13131a] w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 dark:border-[#1f1f2e] overflow-hidden">
-            <div className="p-5 border-b border-slate-100 dark:border-[#1f1f2e] flex justify-between items-center bg-slate-50 dark:bg-[#0c0e13]">
+          <div className="bg-white dark:bg-[#14253d] w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 dark:border-[#1f2f44] overflow-hidden">
+            <div className="p-5 border-b border-slate-100 dark:border-[#1f2f44] flex justify-between items-center bg-slate-50 dark:bg-[#0d1b2f]">
               <h3 className="font-black text-slate-900 dark:text-white text-lg flex items-center gap-2">
                 {modalType === 'Deposit' ? <ArrowDownCircle className="text-[#10b981]" size={20}/> : <ArrowUpCircle className="text-[#8b5cf6]" size={20}/>}
                 {modalType} {selectedVault?.asset}
@@ -383,17 +383,17 @@ export default function EarnView() {
             
             <div className="p-5 space-y-5">
               <div>
-                <label className="block text-xs font-bold text-slate-500 dark:text-[#8a8a9e] mb-1.5 uppercase tracking-wider">
+                <label className="block text-xs font-bold text-slate-500 dark:text-[#94a3b8] mb-1.5 uppercase tracking-wider">
                   Vault
                 </label>
-                <div className="px-3 py-2.5 bg-slate-100 dark:bg-[#1f1f2e] rounded-lg text-sm font-bold text-slate-700 dark:text-slate-300">
+                <div className="px-3 py-2.5 bg-slate-100 dark:bg-[#1f2f44] rounded-lg text-sm font-bold text-slate-700 dark:text-slate-300">
                   {selectedVault?.name || selectedVault?.vaultAddress}
                 </div>
               </div>
               
               <div>
                 <div className="flex justify-between items-center mb-1.5">
-                  <label className="block text-xs font-bold text-slate-500 dark:text-[#8a8a9e] uppercase tracking-wider">
+                  <label className="block text-xs font-bold text-slate-500 dark:text-[#94a3b8] uppercase tracking-wider">
                     Amount
                   </label>
                   <button 
@@ -418,7 +418,7 @@ export default function EarnView() {
                     value={amount}
                     onChange={(e) => setAmount(e.target.value)}
                     placeholder="0.00"
-                    className="w-full bg-white dark:bg-[#0c0e13] border border-slate-200 dark:border-[#2a2a3b] rounded-xl px-4 py-3 text-xl font-black text-slate-900 dark:text-white outline-none focus:border-[#8b5cf6] transition-colors number-mono"
+                    className="w-full bg-white dark:bg-[#0d1b2f] border border-slate-200 dark:border-[#2b3d56] rounded-xl px-4 py-3 text-xl font-black text-slate-900 dark:text-white outline-none focus:border-[#8b5cf6] transition-colors number-mono"
                   />
                   <div className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">
                     {selectedVault?.asset}
@@ -428,7 +428,7 @@ export default function EarnView() {
               
               {/* QUOTE PREVIEW */}
               {amount && Number(amount) > 0 && (
-                <div className="bg-sky-50 dark:bg-[#1f1f2e]/50 border border-sky-100 dark:border-[#2a2a3b] rounded-xl p-4 space-y-2">
+                <div className="bg-sky-50 dark:bg-[#1f2f44]/50 border border-sky-100 dark:border-[#2b3d56] rounded-xl p-4 space-y-2">
                   <div className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Quote Preview</div>
                   
                   {!quote ? (
@@ -473,7 +473,7 @@ export default function EarnView() {
               </button>
               
               <div className="text-center">
-                <p className="text-[10px] text-slate-400 dark:text-[#6e6e7f]">
+                <p className="text-[10px] text-slate-400 dark:text-[#7c8ca3]">
                   Note: Some wallets (like Rabby) may show a "Simulation Failed" warning when signing. As long as the quote succeeded, this is normal and the transaction will go through.
                 </p>
               </div>

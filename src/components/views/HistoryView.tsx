@@ -99,7 +99,7 @@ export default function HistoryView() {
       {/* Header Section */}
       <div className="space-y-4">
         {/* Top Badge */}
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white dark:bg-[#13131a] border border-slate-300 dark:border-slate-700 text-xs text-[#10b981] font-semibold">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white dark:bg-[#14253d] border border-slate-300 dark:border-slate-700 text-xs text-[#10b981] font-semibold">
           <History size={13} className="text-[#10b981]" />
           Transaction Explorer
         </div>
@@ -109,7 +109,7 @@ export default function HistoryView() {
           <h1 className="text-3xl font-black text-slate-900 dark:text-white tracking-tight bg-gradient-to-r from-slate-900 via-slate-700 to-[#10b981] bg-clip-text text-transparent">
             Transaction History
           </h1>
-          <p className="text-xs text-slate-500 dark:text-[#8a8a9e] mt-1">
+          <p className="text-xs text-slate-500 dark:text-[#94a3b8] mt-1">
             Track all your live swaps, vault, and perpetuals transactions on Arc Mainnet
           </p>
         </div>
@@ -119,7 +119,7 @@ export default function HistoryView() {
           <button
             onClick={handleRefresh}
             disabled={isRefreshing}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white dark:bg-[#13131a] hover:bg-slate-50 dark:hover:bg-[#1f1f2e] dark:bg-[#0c0c10] border border-slate-300 dark:border-slate-700 hover:border-[#10b981]/40 text-xs font-bold text-slate-900 dark:text-white transition-all cursor-pointer shadow-md disabled:opacity-50"
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white dark:bg-[#14253d] hover:bg-slate-50 dark:hover:bg-[#1f2f44] dark:bg-[#0d1b2f] border border-slate-300 dark:border-slate-700 hover:border-[#10b981]/40 text-xs font-bold text-slate-900 dark:text-white transition-all cursor-pointer shadow-md disabled:opacity-50"
           >
             <RefreshCw size={13} className={`text-[#10b981] ${isRefreshing ? 'animate-spin' : ''}`} />
             Refresh
@@ -150,7 +150,7 @@ export default function HistoryView() {
         </div>
 
         {/* Category Tabs: All, Swap, Perpetuals */}
-        <div className="flex bg-slate-100 dark:bg-[#13131a] p-1 rounded-xl border border-slate-200 dark:border-slate-800 shadow-inner w-full sm:w-auto mt-4">
+        <div className="flex bg-slate-100 dark:bg-[#14253d] p-1 rounded-xl border border-slate-200 dark:border-slate-800 shadow-inner w-full sm:w-auto mt-4">
           {(['All', 'Swap', 'Perpetuals'] as const).map(tab => (
             <button
               key={tab}
@@ -158,7 +158,7 @@ export default function HistoryView() {
               className={`px-4 py-2 rounded-lg transition-all cursor-pointer ${
                 activeTab === tab
                   ? 'bg-[#10b981] text-black shadow-lg font-black'
-                  : 'text-slate-500 dark:text-[#8a8a9e] hover:text-slate-900 dark:text-white'
+                  : 'text-slate-500 dark:text-[#94a3b8] hover:text-slate-900 dark:text-white'
               }`}
             >
               {tab}
@@ -168,11 +168,11 @@ export default function HistoryView() {
       </div>
 
       {/* Transactions Table Container */}
-      <div className="bg-white dark:bg-[#13131a] border border-slate-200 dark:border-[#1f1f2e] rounded-2xl p-4 lg:p-6 shadow-2xl overflow-hidden">
+      <div className="bg-white dark:bg-[#14253d] border border-slate-200 dark:border-[#1f2f44] rounded-2xl p-4 lg:p-6 shadow-2xl overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="text-slate-400 dark:text-slate-500 border-b border-slate-200 dark:border-[#1f1f2e] pb-3 font-bold uppercase text-[10px] tracking-wider">
+              <tr className="text-slate-400 dark:text-slate-500 border-b border-slate-200 dark:border-[#1f2f44] pb-3 font-bold uppercase text-[10px] tracking-wider">
                 <th className="py-3 px-4">Type</th>
                 <th className="px-4">Details</th>
                 <th className="px-4">Status</th>
@@ -181,14 +181,14 @@ export default function HistoryView() {
                 <th className="px-4 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#13131a]/60">
+            <tbody className="divide-y divide-[#14253d]/60">
               {filteredHistory.map(item => {
                 const isSwap = item.category === 'Swap' || item.side === 'SWAP';
                 const isVault = item.category === 'Vault' || item.side === 'DEPOSIT' || item.side === 'WITHDRAW';
                 const isLong = item.side === 'LONG' || item.side === 'BUY';
                 
                 return (
-                  <tr key={item.id} className="hover:bg-slate-100 dark:hover:bg-[#1f1f2e] dark:bg-[#1f1f2e]/40 transition-colors">
+                  <tr key={item.id} className="hover:bg-slate-100 dark:hover:bg-[#1f2f44] dark:bg-[#1f2f44]/40 transition-colors">
                     {/* Type Badge */}
                     <td className="py-4 px-4 font-bold">
                       <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] font-bold ${
@@ -236,7 +236,7 @@ export default function HistoryView() {
                     </td>
 
                     {/* Relative Time */}
-                    <td className="px-4 text-slate-500 dark:text-[#8a8a9e] number-mono text-xs">
+                    <td className="px-4 text-slate-500 dark:text-[#94a3b8] number-mono text-xs">
                       {formatTime(item.time, item.timestamp)}
                     </td>
 

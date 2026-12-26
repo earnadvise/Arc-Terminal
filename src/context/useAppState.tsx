@@ -80,7 +80,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (typeof document !== 'undefined') {
-      if (isDarkMode) { document.documentElement.classList.add('dark'); document.documentElement.style.backgroundColor = '#0c0c10'; }
+      if (isDarkMode) { document.documentElement.classList.add('dark'); document.documentElement.style.backgroundColor = '#0d1b2f'; }
       else { document.documentElement.classList.remove('dark'); document.documentElement.style.backgroundColor = '#ffffff'; }
     }
   }, [isDarkMode]);

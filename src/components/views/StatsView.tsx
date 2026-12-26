@@ -5,7 +5,7 @@ import { motion } from 'framer-motion';
 import { BarChart3, Users, Repeat, TrendingUp, Loader2 } from 'lucide-react';
 import type { PublicStats } from '@/lib/stats';
 
-const card = 'bg-white dark:bg-[#13131a] border border-slate-200 dark:border-[#1f1f2e] rounded-3xl';
+const card = 'bg-white dark:bg-[#14253d] border border-slate-200 dark:border-[#1f2f44] rounded-3xl';
 
 const usd = (n: number) =>
   n >= 1_000_000 ? `$${(n / 1_000_000).toFixed(2)}M` : n >= 10_000 ? `$${(n / 1000).toFixed(1)}K` : `$${n.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
@@ -42,7 +42,7 @@ export default function StatsView() {
           </div>
           <div>
             <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight text-balance">ArcTerminalAI in numbers</h1>
-            <p className="text-sm text-slate-600 dark:text-[#a3a3b5] mt-1 text-pretty">
+            <p className="text-sm text-slate-600 dark:text-[#cbd5e1] mt-1 text-pretty">
               Trading routed through ArcTerminalAI to Extended. Anonymous totals only, updated every 10 minutes.
             </p>
           </div>
@@ -50,11 +50,11 @@ export default function StatsView() {
       </motion.section>
 
       {!stats && !error && (
-        <div className={`${card} p-10 flex items-center justify-center gap-3 text-slate-500 dark:text-[#8a8a9e]`}>
+        <div className={`${card} p-10 flex items-center justify-center gap-3 text-slate-500 dark:text-[#94a3b8]`}>
           <Loader2 size={18} className="animate-spin" /> Loading stats
         </div>
       )}
-      {error && !stats && <div className={`${card} p-8 text-center text-sm text-slate-600 dark:text-[#a3a3b5]`}>{error}</div>}
+      {error && !stats && <div className={`${card} p-8 text-center text-sm text-slate-600 dark:text-[#cbd5e1]`}>{error}</div>}
 
       {stats && (
         <>
@@ -67,7 +67,7 @@ export default function StatsView() {
             ].map(({ icon: Icon, label, value, color }) => (
               <div key={label} className={`${card} p-5`}>
                 <Icon size={16} style={{ color }} />
-                <div className="text-[11px] uppercase tracking-wide text-slate-500 dark:text-[#8a8a9e] mt-3 font-semibold">{label}</div>
+                <div className="text-[11px] uppercase tracking-wide text-slate-500 dark:text-[#94a3b8] mt-3 font-semibold">{label}</div>
                 <div className="text-2xl font-black text-slate-900 dark:text-white number-mono mt-1">{value}</div>
               </div>
             ))}
@@ -76,7 +76,7 @@ export default function StatsView() {
           <section className={`${card} p-6`}>
             <div className="flex items-center justify-between mb-5">
               <h2 className="text-base font-bold text-slate-900 dark:text-white">Daily volume, last 30 days</h2>
-              <div className="text-xs text-slate-500 dark:text-[#8a8a9e] number-mono">
+              <div className="text-xs text-slate-500 dark:text-[#94a3b8] number-mono">
                 7 days: {usd(stats.last7d.volume)} · {stats.last7d.traders} traders
               </div>
             </div>
@@ -87,19 +87,19 @@ export default function StatsView() {
                     className="w-full rounded-t bg-gradient-to-t from-[#3b82f6] to-[#8b5cf6] min-h-[2px] opacity-90 group-hover:opacity-100 transition-opacity"
                     style={{ height: `${Math.max(1.5, (d.volume / maxVol) * 100)}%` }}
                   />
-                  <div className="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 hidden group-hover:block z-10 whitespace-nowrap rounded-lg bg-slate-900 dark:bg-[#1f1f2e] text-white text-[11px] px-2.5 py-1.5 number-mono shadow-lg">
+                  <div className="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 hidden group-hover:block z-10 whitespace-nowrap rounded-lg bg-slate-900 dark:bg-[#1f2f44] text-white text-[11px] px-2.5 py-1.5 number-mono shadow-lg">
                     {d.date}: {usd(d.volume)} · {d.trades} trades · {d.traders} traders
                   </div>
                 </div>
               ))}
             </div>
-            <div className="flex justify-between text-[10px] text-slate-400 dark:text-[#6b6b80] mt-2 number-mono">
+            <div className="flex justify-between text-[10px] text-slate-400 dark:text-[#7c8ca3] mt-2 number-mono">
               <span>{stats.daily[0]?.date}</span>
               <span>{stats.daily[stats.daily.length - 1]?.date}</span>
             </div>
           </section>
 
-          <p className="text-[11px] text-slate-400 dark:text-[#6b6b80] text-center text-pretty">
+          <p className="text-[11px] text-slate-400 dark:text-[#7c8ca3] text-center text-pretty">
             Source: Extended builder data for ArcTerminalAI. No wallet addresses or fees are shown.
             {stats.truncated ? ' Totals cover the most recent 30,000 trades.' : ''} Perps carry a high risk of loss.
           </p>
