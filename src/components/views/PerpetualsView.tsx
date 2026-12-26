@@ -244,6 +244,51 @@ export default function PerpetualsView() {
     }
   }
   const [showMarketDropdown, setShowMarketDropdown] = useState(false);
+  const marketMenuRef = useRef<HTMLDivElement | null>(null);
+  const leverageMenuRef = useRef<HTMLDivElement | null>(null);
+  React.useEffect(() => {
+    if (!showLeverageDropdown) return;
+    const close = () => setShowLeverageDropdown(false);
+    const onPointerDown = (e: PointerEvent) => {
+      if (leverageMenuRef.current && !leverageMenuRef.current.contains(e.target as Node)) close();
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('blur', close);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('blur', close);
+    };
+  }, [showLeverageDropdown]);
+
+  // Close the market list when the user clicks anywhere else. The chart is an iframe, so a click inside
+  // it never reaches the page: the window loses focus instead, which we treat as an outside click.
+  React.useEffect(() => {
+    if (!showMarketDropdown) return;
+    const close = () => setShowMarketDropdown(false);
+    const onPointerDown = (e: PointerEvent) => {
+      if (marketMenuRef.current && !marketMenuRef.current.contains(e.target as Node)) close();
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('blur', close);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('blur', close);
+    };
+  }, [showMarketDropdown]);
+
+  // Show a market on the chart and bring the chart into view.
+  const openPairChart = (symbol: string) => {
+    setActivePairBySymbol(symbol);
+    setShowMarketDropdown(false);
+    setChartFocus(false);
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   // What to draw on the chart for this market: the user's position, orders and fills.
   const chartLines: ChartLine[] = [];
@@ -339,7 +384,7 @@ export default function PerpetualsView() {
       <div className="bg-white dark:bg-[#12233a] flex items-center justify-between px-4 py-2 shrink-0 z-10">
         <div className="flex items-center gap-6">
           {/* Market Dropdown Toggle */}
-          <div className="relative">
+          <div className="relative" ref={marketMenuRef}>
             <button 
               onClick={() => setShowMarketDropdown(!showMarketDropdown)}
               className="flex items-center gap-2 text-xl font-black text-slate-900 dark:text-white hover:text-[#e5c07b] transition-colors"
@@ -675,12 +720,24 @@ export default function PerpetualsView() {
               </div>
           </div>
 
-          {/* Cross | 20x Button Group */}
-          <div className="flex gap-1 mb-4">
-            <div title="Extended uses cross margin: your balance backs all your positions." className="flex-1 py-1.5 bg-slate-100 dark:bg-[#18293f] border border-slate-200 dark:border-[#22344c] rounded-sm text-[10px] font-semibold text-slate-700 dark:text-slate-300 uppercase text-center select-none">Cross</div>
-            <div className="relative flex-1">
-              <button onClick={() => setShowLeverageDropdown(!showLeverageDropdown)} className="w-full h-full py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-[#18293f] dark:hover:bg-[#1f2f44] border border-slate-200 dark:border-[#22344c] rounded-sm text-[10px] font-semibold text-slate-700 dark:text-slate-300 transition-colors">
+          {/* Margin mode and leverage */}
+          <div className="grid grid-cols-2 gap-2 mb-4">
+            <div
+              title="Extended uses cross margin: your whole balance backs all of your positions."
+              className="h-9 flex items-center justify-center gap-1.5 bg-slate-100 dark:bg-[#18181c] border border-slate-200 dark:border-[#1e1e24] rounded-md text-[11px] font-bold tracking-wide text-slate-700 dark:text-slate-300 uppercase select-none"
+            >
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M4 12h16M12 4v16" /></svg>
+              Cross
+            </div>
+            <div className="relative" ref={leverageMenuRef}>
+              <button
+                onClick={() => setShowLeverageDropdown(!showLeverageDropdown)}
+                aria-haspopup="true"
+                aria-expanded={showLeverageDropdown}
+                className="w-full h-9 flex items-center justify-center gap-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-[#18181c] dark:hover:bg-[#1f1f26] border border-slate-200 dark:border-[#1e1e24] hover:border-[#e5c07b]/60 rounded-md text-[11px] font-bold text-slate-700 dark:text-slate-300 transition-colors"
+              >
                 {leverage}x
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={`transition-transform ${showLeverageDropdown ? 'rotate-180' : ''}`}><path d="m6 9 6 6 6-6" /></svg>
               </button>
               {showLeverageDropdown && (
                 <div className="absolute top-full right-0 mt-1 w-[200px] bg-slate-100 dark:bg-[#18293f] border border-slate-200 dark:border-[#22344c] rounded-lg shadow-2xl z-[100] p-4">
@@ -731,7 +788,7 @@ export default function PerpetualsView() {
                 onChange={e => setInputSize(e.target.value)}
                 className="w-full pl-[60px] pr-16 py-2 bg-slate-100 dark:bg-[#18293f] border border-slate-200 dark:border-[#22344c] rounded focus:border-[#e5c07b] text-sm text-slate-900 dark:text-white number-mono outline-none"
               />
-              <span className="absolute right-3 top-2 text-xs font-bold text-slate-500 dark:text-[#94a3b8]">{activePair.symbol.split('-')[0]}</span>
+              <span className="absolute right-3 top-2 text-xs font-bold text-slate-500 dark:text-[#8a8a9e]">{activePair.symbol.split('-')[0].replace(/_24_5$/, '')}</span>
             </div>
 
             <div className="py-2">
@@ -1112,7 +1169,12 @@ export default function PerpetualsView() {
                       return (
                         <tr key={pos.id} className="hover:bg-slate-200 dark:hover:bg-slate-200 dark:bg-[#1f2f44]/50 transition-colors">
                           <td className="py-2 pl-4">
-                            <div className="font-bold text-slate-900 dark:text-white">{pos.symbol}</div>
+                            <button
+                              type="button"
+                              onClick={() => openPairChart(pos.symbol)}
+                              title={`Open the ${pos.symbol} chart`}
+                              className="font-bold text-slate-900 dark:text-white hover:text-[#e5c07b] underline-offset-2 hover:underline transition-colors text-left"
+                            >{pos.symbol}</button>
                             <div className={`text-[9px] font-bold ${pos.side === 'LONG' ? 'text-[#10b981]' : 'text-[#ef4444]'}`}>
                               {pos.side} {Number(pos.leverage).toLocaleString(undefined, { maximumFractionDigits: 2 })}x
                             </div>
@@ -1164,7 +1226,12 @@ export default function PerpetualsView() {
                     {openOrders.map(order => (
                       <tr key={order.id} className="hover:bg-slate-200 dark:hover:bg-[#1f2f44]/50 transition-colors">
                         <td className="py-2 pl-4">
-                          <div className="font-bold text-slate-900 dark:text-white">{order.symbol}</div>
+                          <button
+                            type="button"
+                            onClick={() => openPairChart(order.symbol)}
+                            title={`Open the ${order.symbol} chart`}
+                            className="font-bold text-slate-900 dark:text-white hover:text-[#e5c07b] underline-offset-2 hover:underline transition-colors text-left"
+                          >{order.symbol}</button>
                           <div className={`text-[9px] font-bold ${order.side === 'BUY' ? 'text-[#10b981]' : 'text-[#ef4444]'}`}>
                             {order.type === 'TPSL' ? (order.side === 'SELL' ? 'EXIT LONG' : 'EXIT SHORT') : order.side === 'BUY' ? 'LONG' : 'SHORT'}{order.type !== 'TPSL' && order.leverage > 0 ? ` ${Number(order.leverage).toLocaleString(undefined, { maximumFractionDigits: 2 })}x` : ''}
                           </div>
