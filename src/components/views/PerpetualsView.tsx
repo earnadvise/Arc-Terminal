@@ -51,6 +51,8 @@ export default function PerpetualsView() {
   const [exitsOpen, setExitsOpen] = useState(false);
   const [entryTp, setEntryTp] = useState('');
   const [entrySl, setEntrySl] = useState('');
+  const entryTouched = useRef(false);
+  const entryPx = (n: number) => String(Number(n.toFixed(n >= 1000 ? 2 : n >= 1 ? 4 : 6)));
   const [regionBlocked, setRegionBlocked] = useState(false);
   React.useEffect(() => {
     fetch('/api/geo')
@@ -170,6 +172,20 @@ export default function PerpetualsView() {
 
   const parsedPrice = parseFloat(inputPrice) || activePair.lastPrice;
   const parsedSize = parseFloat(inputSize) || 0;
+
+  // Entry TP/SL: start at sensible prices so the lines appear on the chart ready to drag.
+  const prefillEntryExits = () => {
+    const ref = orderType === 'Limit' && parsedPrice > 0 ? parsedPrice : activePair.lastPrice;
+    if (!(ref > 0)) return;
+    const long = tradeSide === 'LONG';
+    setEntryTp(entryPx(ref * (long ? 1.02 : 0.98)));
+    setEntrySl(entryPx(ref * (long ? 0.99 : 1.01)));
+  };
+  React.useEffect(() => {
+    // A side flip moves the sensible defaults to the other side, unless the user already set their own prices.
+    if (exitsOpen && !entryTouched.current) prefillEntryExits();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tradeSide, exitsOpen, activePair.symbol]);
   const positionSize = parsedSize * (orderType === 'Market' ? activePair.lastPrice : parsedPrice);
   const marginRequired = leverage > 0 ? positionSize / leverage : 0;
   const feeEstimate = positionSize * 0.00075;
@@ -578,7 +594,21 @@ export default function PerpetualsView() {
                 markers={chartMarkers}
                 markPrice={activePair.markPrice}
                 indexPrice={activePair.indexPrice}
-                draft={draftOn && activePos ? { tp: draftTp, sl: draftSl, onChange: (n) => { if (n.tp !== undefined) setDraftTp(n.tp); if (n.sl !== undefined) setDraftSl(n.sl); } } : undefined}
+                draft={
+                  draftOn && activePos
+                    ? { tp: draftTp, sl: draftSl, onChange: (n) => { if (n.tp !== undefined) setDraftTp(n.tp); if (n.sl !== undefined) setDraftSl(n.sl); } }
+                    : exitsOpen
+                      ? {
+                          tp: parseFloat(entryTp) > 0 ? parseFloat(entryTp) : undefined,
+                          sl: parseFloat(entrySl) > 0 ? parseFloat(entrySl) : undefined,
+                          onChange: (n) => {
+                            entryTouched.current = true;
+                            if (n.tp !== undefined) setEntryTp(entryPx(n.tp));
+                            if (n.sl !== undefined) setEntrySl(entryPx(n.sl));
+                          },
+                        }
+                      : undefined
+                }
               />
             </div>
           </div>
@@ -830,7 +860,10 @@ export default function PerpetualsView() {
           <div className="mb-3">
             <button
               type="button"
-              onClick={() => setExitsOpen(!exitsOpen)}
+              onClick={() => {
+                if (!exitsOpen) { entryTouched.current = false; }
+                setExitsOpen(!exitsOpen);
+              }}
               className="flex items-center gap-2 text-[11px] font-bold text-slate-500 dark:text-[#94a3b8] hover:text-slate-900 dark:hover:text-white transition-colors"
             >
               <span className={`w-3.5 h-3.5 rounded border flex items-center justify-center text-[9px] ${exitsOpen ? 'bg-[#e5c07b] border-[#e5c07b] text-slate-900' : 'border-slate-400 dark:border-[#3b4f6b]'}`}>{exitsOpen ? '✓' : ''}</span>
@@ -851,7 +884,7 @@ export default function PerpetualsView() {
                       <input
                         type="text"
                         value={f.value}
-                        onChange={(e) => f.set(e.target.value)}
+                        onChange={(e) => { entryTouched.current = true; f.set(e.target.value); }}
                         placeholder="0.00"
                         className="w-full pl-[66px] pr-24 py-2 bg-slate-100 dark:bg-[#18293f] border border-slate-200 dark:border-[#22344c] rounded focus:border-[#e5c07b] text-sm text-slate-900 dark:text-white number-mono outline-none"
                       />
@@ -864,7 +897,7 @@ export default function PerpetualsView() {
                   );
                 })}
                 <p className="text-[10px] text-slate-500 dark:text-[#94a3b8]">
-                  These close the position this order opens. A stop loss fills as a limit order 1% past its trigger.
+                  Drag the green and red lines on the chart, or type the prices. They close the position this order opens. A stop loss fills as a limit order 1% past its trigger.
                 </p>
               </div>
             )}
