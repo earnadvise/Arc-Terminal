@@ -73,6 +73,7 @@ function TradingViewChart({ symbol, timeframe = '60', lines = [], markers = [], 
   const runId = useRef(0);
   const draftRef = useRef<ChartDraft | undefined>(draft);
   draftRef.current = draft;
+  const autosaveOff = useRef<(() => void) | null>(null);
   const unsubRef = useRef<(() => void) | null>(null);
   const [ready, setReady] = useState(false);
   const [toggles, setToggles] = useState(readToggles);
@@ -119,7 +120,16 @@ function TradingViewChart({ symbol, timeframe = '60', lines = [], markers = [], 
       const mode = isDarkMode ? 'dark' : 'light';
       try { localStorage.setItem('tradingview.current_theme.name', mode); } catch { /* ignore */ }
 
-      const widgetOptions = {
+      // Each market keeps its own drawings, indicators and chart settings in this browser.
+      const stateKey = `arc_chart_state_v1:${tvSymbol}`;
+      let savedState: object | undefined;
+      try {
+        const raw = localStorage.getItem(stateKey);
+        if (raw) savedState = JSON.parse(raw);
+      } catch { /* an unreadable save is ignored */ }
+      const wantedResolution = ({ '1m': '1', '5m': '5', '15m': '15', '1h': '60', '4h': '240', '1D': '1D' } as Record<string, string>)[timeframe] ?? '60';
+
+      const widgetOptions: Record<string, unknown> = {
         symbol: tvSymbol,
         datafeed: Datafeed,
         interval: ({ '1m': '1', '5m': '5', '15m': '15', '1h': '60', '4h': '240', '1D': '1D' } as Record<string, string>)[timeframe] ?? '60',
@@ -127,12 +137,11 @@ function TradingViewChart({ symbol, timeframe = '60', lines = [], markers = [], 
         library_path: '/charting_library/',
         locale: 'en',
         // Volume bars are off by default. Users can add them from Indicators.
-        disabled_features: ['create_volume_indicator_by_default', 'header_symbol_search'],
+        // The built-in Save button is hidden: the chart saves itself after every change instead.
+        disabled_features: ['create_volume_indicator_by_default', 'header_symbol_search', 'header_saveload'],
         enabled_features: ['study_templates'],
-        charts_storage_url: 'https://saveload.tradingview.com',
-        charts_storage_api_version: '1.1',
-        client_id: 'tradingview.com',
-        user_id: 'public_user_id',
+        auto_save_delay: 1,
+        saved_data: savedState,
         fullscreen: false,
         autosize: true,
         theme: mode,
@@ -145,7 +154,15 @@ function TradingViewChart({ symbol, timeframe = '60', lines = [], markers = [], 
         }
       };
 
-      const widget = new window.TradingView.widget(widgetOptions);
+      let widget: any;
+      try {
+        widget = new window.TradingView.widget(widgetOptions);
+      } catch {
+        // A damaged save must never leave the chart empty: forget it and start fresh.
+        try { localStorage.removeItem(stateKey); } catch { /* ignore */ }
+        delete widgetOptions.saved_data;
+        widget = new window.TradingView.widget(widgetOptions);
+      }
       tvWidgetRef.current = widget;
       widget.onChartReady(async () => {
         if (disposed) return;
@@ -157,6 +174,30 @@ function TradingViewChart({ symbol, timeframe = '60', lines = [], markers = [], 
             'paneProperties.backgroundType': 'solid',
           });
         } catch { /* ignore */ }
+        // Keep the app's timeframe as the source of truth, even if the saved chart used another one.
+        try {
+          const chart = widget.activeChart();
+          if (chart.resolution() !== wantedResolution) chart.setResolution(wantedResolution);
+        } catch { /* ignore */ }
+        // Save drawings and indicators after every change, and when the tab is hidden.
+        const saveNow = () => {
+          try {
+            widget.save((state: object) => {
+              try { localStorage.setItem(stateKey, JSON.stringify(state)); } catch { /* storage full or blocked */ }
+            });
+          } catch { /* ignore */ }
+        };
+        const onVisibility = () => { if (document.visibilityState === 'hidden') saveNow(); };
+        try {
+          widget.subscribe('onAutoSaveNeeded', saveNow);
+          document.addEventListener('visibilitychange', onVisibility);
+          window.addEventListener('pagehide', saveNow);
+          autosaveOff.current = () => {
+            try { widget.unsubscribe('onAutoSaveNeeded', saveNow); } catch { /* ignore */ }
+            document.removeEventListener('visibilitychange', onVisibility);
+            window.removeEventListener('pagehide', saveNow);
+          };
+        } catch { /* saving is optional */ }
         // Report where the user drops a draggable line.
         try {
           const onDrawing = (id: unknown, type: string) => {
@@ -184,6 +225,8 @@ function TradingViewChart({ symbol, timeframe = '60', lines = [], markers = [], 
       disposed = true;
       try { unsubRef.current?.(); } catch { /* ignore */ }
       unsubRef.current = null;
+      try { autosaveOff.current?.(); } catch { /* ignore */ }
+      autosaveOff.current = null;
       setReady(false);
       shapes.current.clear();
       if (tvWidgetRef.current !== null) {
