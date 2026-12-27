@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAppState, AppTab } from '@/context/useAppState';
 import {
   Wallet, Coins, ChevronDown, LogOut, ShieldAlert,
@@ -22,6 +22,19 @@ export default function Navbar() {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
+  // What this browser can actually use: a wallet built into the browser, or only the phone's own wallet apps.
+  const [env, setEnv] = useState({ mobile: false, injected: false, rabby: false, url: '', host: '' });
+  useEffect(() => {
+    if (!isWalletModalOpen || typeof window === 'undefined') return;
+    const w = window as any;
+    setEnv({
+      mobile: /Android|iPhone|iPad|iPod/i.test(navigator.userAgent),
+      injected: !!w.ethereum,
+      rabby: !!w.rabby,
+      url: window.location.origin + window.location.pathname,
+      host: window.location.host + window.location.pathname,
+    });
+  }, [isWalletModalOpen]);
 
   // Real links: a plain click switches screen without a reload, and "open in new tab" works.
   const go = (e: React.MouseEvent, tab: AppTab) => {
@@ -338,21 +351,45 @@ export default function Navbar() {
               </div>
 
               <div className="grid gap-3">
-                {['MetaMask', 'Rabby', 'WalletConnect', 'Coinbase Wallet'].map(wallet => (
-                  <button
-                    key={wallet}
-                    onClick={async () => { await connectWallet(wallet); setIsWalletModalOpen(false); }}
-                    className="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 dark:bg-[#0d1b2f] border border-slate-200 dark:border-[#1f2f44] hover:border-[#8b5cf6]/50 hover:bg-slate-100 dark:hover:bg-[#1f2f44] dark:bg-[#1f2f44]/50 transition-all duration-200 text-left group"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-lg bg-sky-100 flex items-center justify-center group-hover:scale-105 transition-transform">
-                        <span className="text-xs font-bold text-[#8b5cf6]">{wallet.substring(0, 2)}</span>
-                      </div>
-                      <span className="text-sm font-semibold text-slate-900 dark:text-white group-hover:text-[#8b5cf6] transition-colors">{wallet}</span>
-                    </div>
-                    <span className="text-xs text-slate-500 dark:text-[#94a3b8] bg-slate-100 dark:bg-[#1f2f44] px-2 py-0.5 rounded-md">Detected</span>
-                  </button>
-                ))}
+                {env.mobile && !env.injected && (
+                  <p className="rounded-xl border border-[#e5c07b]/30 bg-[#e5c07b]/10 px-3 py-2 text-[11px] leading-snug text-[#e5c07b]">
+                    Phone browsers can't reach your wallet directly. Tap a wallet below to open ArcTerminalAI inside that app, then connect there.
+                  </p>
+                )}
+                {([
+                  { name: 'MetaMask', ready: env.injected, link: `https://metamask.app.link/dapp/${env.host}` },
+                  { name: 'Coinbase Wallet', ready: env.injected, link: `https://go.cb-w.com/dapp?cb_url=${encodeURIComponent(env.url)}` },
+                  { name: 'Trust Wallet', ready: env.injected, link: `https://link.trustwallet.com/open_url?coin_id=60&url=${encodeURIComponent(env.url)}` },
+                  { name: 'Rabby', ready: env.rabby, link: '' },
+                ] as { name: string; ready: boolean; link: string }[])
+                  .filter(w => !(env.mobile && !env.injected && !w.link))
+                  .map(w => {
+                    const useLink = env.mobile && !env.injected && !!w.link;
+                    const row = (
+                      <>
+                        <div className="flex items-center gap-3">
+                          <div className="w-8 h-8 rounded-lg bg-sky-100 flex items-center justify-center group-hover:scale-105 transition-transform">
+                            <span className="text-xs font-bold text-[#8b5cf6]">{w.name.substring(0, 2)}</span>
+                          </div>
+                          <span className="text-sm font-semibold text-slate-900 dark:text-white group-hover:text-[#8b5cf6] transition-colors">{w.name}</span>
+                        </div>
+                        <span className="text-xs text-slate-500 dark:text-[#94a3b8] bg-slate-100 dark:bg-[#1f2f44] px-2 py-0.5 rounded-md">
+                          {useLink ? 'Open app' : w.ready ? 'Detected' : 'Not detected'}
+                        </span>
+                      </>
+                    );
+                    const cls = 'flex items-center justify-between p-3.5 rounded-xl bg-slate-50 dark:bg-[#0d1b2f] border border-slate-200 dark:border-[#1f2f44] hover:border-[#8b5cf6]/50 hover:bg-slate-100 dark:hover:bg-[#1f2f44] transition-all duration-200 text-left group';
+                    return useLink ? (
+                      <a key={w.name} href={w.link} className={cls}>{row}</a>
+                    ) : (
+                      <button key={w.name} onClick={async () => { await connectWallet(w.name); setIsWalletModalOpen(false); }} className={cls}>{row}</button>
+                    );
+                  })}
+                {!env.mobile && !env.injected && (
+                  <p className="text-[11px] leading-snug text-slate-500 dark:text-[#94a3b8]">
+                    No browser wallet found. Install MetaMask, Rabby or another wallet extension, then reload this page.
+                  </p>
+                )}
               </div>
             </motion.div>
           </div>

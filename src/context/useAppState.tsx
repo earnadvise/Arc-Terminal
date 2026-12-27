@@ -248,8 +248,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(interval);
   }, [activePairSymbol]);
 
+  const lastNotice = useRef<{ key: string; at: number }>({ key: '', at: 0 });
   const addNotification = (type: 'info'|'success'|'warning'|'error', title: string, message: string, txHash?: string, explorerUrl?: string) => {
-    if (type === 'error' && (message.toLowerCase().includes('connect') || title.toLowerCase().includes('wallet'))) return;
+    // Show each message once: repeated identical messages within a few seconds are dropped.
+    const key = `${type}|${title}|${message}`;
+    const nowMs = Date.now();
+    if (lastNotice.current.key === key && nowMs - lastNotice.current.at < 4000) return;
+    lastNotice.current = { key, at: nowMs };
     const id = Math.random().toString(36).substring(7);
     setNotifications(prev => [{ id, type, title, message, time: new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'}), txHash, explorerUrl }, ...prev].slice(0, 5));
     setTimeout(() => setNotifications(prev => prev.filter(n => n.id !== id)), 6000);
@@ -283,7 +288,14 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         }
       } catch (err) { console.error('Wallet connection failed:', err); return; }
     }
-    addNotification('error', 'No Wallet Found', `No ${type} detected.`);
+    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    addNotification(
+      'warning',
+      'No wallet found in this browser',
+      isMobile
+        ? 'Open ArcTerminalAI inside your wallet app: in MetaMask, Coinbase Wallet or Trust Wallet, use the built-in browser and enter arcterminalai.xyz.'
+        : `Install ${type} or another browser wallet, then reload this page.`,
+    );
   };
 
   const getProvider = () => (walletType === 'rabby' && (window as any).rabby) ? (window as any).rabby : (window as any).ethereum;
