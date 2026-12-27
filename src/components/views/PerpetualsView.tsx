@@ -49,6 +49,7 @@ export default function PerpetualsView() {
   }, [maxLev, leverage, setLeverage]);
   const quoteAtRef = useRef(0);
   const [exitsOpen, setExitsOpen] = useState(false);
+  const [mobilePane, setMobilePane] = useState<'chart' | 'book' | 'trade'>('chart');
   const [entryTp, setEntryTp] = useState('');
   const [entrySl, setEntrySl] = useState('');
   const entryTouched = useRef(false);
@@ -397,8 +398,8 @@ export default function PerpetualsView() {
       </div>
 
       {/* --- TOP HEADER (Binance Style) --- */}
-      <div className="bg-white dark:bg-[#12233a] flex items-center justify-between px-4 py-2 shrink-0 z-10">
-        <div className="flex items-center gap-6">
+      <div className="bg-white dark:bg-[#12233a] flex items-center justify-between px-3 sm:px-4 py-2 shrink-0 z-10">
+        <div className="flex items-center gap-3 sm:gap-6 min-w-0 w-full">
           {/* Market Dropdown Toggle */}
           <div className="relative" ref={marketMenuRef}>
             <button 
@@ -478,10 +479,10 @@ export default function PerpetualsView() {
             )}
           </div>
           
-          <div className="h-8 w-px bg-slate-200 dark:bg-[#1f2f44]" />
+          <div className="hidden sm:block h-8 w-px bg-slate-200 dark:bg-[#1f2f44]" />
           
-          <div className="flex gap-8">
-            <div>
+          <div className="flex gap-5 sm:gap-8 overflow-x-auto no-scrollbar min-w-0">
+            <div className="shrink-0">
               <div className={`text-xl font-black number-mono ${activePair.change24h >= 0 ? 'text-[#10b981]' : 'text-[#ef4444]'}`}>
                 {activePair.lastPrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}
               </div>
@@ -496,7 +497,7 @@ export default function PerpetualsView() {
               { label: 'Open Interest', value: `$${(activePair.openInterest / 1e6).toFixed(2)}M` },
               { label: 'Funding (1h) / Countdown', value: `${(activePair.fundingRate * 100).toFixed(4)}%`, extra: <FundingCountdown target={activePair.nextFundingTime} />, color: 'text-[#e5c07b]' },
             ].map((stat: any) => (
-              <div key={stat.label}>
+              <div key={stat.label} className="shrink-0">
                 <div className="flex items-center gap-1.5">
                   <div className={`text-sm number-mono font-semibold ${stat.color || 'text-slate-900 dark:text-white'}`}>{stat.value}</div>
                   {stat.extra && <div className="text-[10px] bg-[#e5c07b]/10 text-[#e5c07b] px-1.5 py-0.5 rounded number-mono font-bold">{stat.extra}</div>}
@@ -509,10 +510,21 @@ export default function PerpetualsView() {
       </div>
 
       {/* --- MAIN 3-PANEL GRID --- */}
-      <div className="flex w-full gap-1 h-[calc(100vh-120px)] shrink-0">
+      {/* Phones and tablets show one panel at a time */}
+      <div className="lg:hidden grid grid-cols-3 gap-1 px-2 py-1.5 bg-white dark:bg-[#12233a] border-y border-slate-200 dark:border-[#22344c] sticky top-[53px] z-20">
+        {([['chart', 'Chart'], ['book', 'Order book'], ['trade', 'Trade']] as const).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setMobilePane(id)}
+            className={`py-2 rounded-md text-xs font-bold transition-colors ${mobilePane === id ? 'bg-[#e5c07b] text-slate-900' : 'bg-slate-100 dark:bg-[#18293f] text-slate-500 dark:text-[#94a3b8]'}`}
+          >{label}</button>
+        ))}
+      </div>
+      <div className="flex flex-col lg:flex-row w-full gap-1 lg:h-[calc(100vh-120px)] shrink-0">
         
         {/* LEFT COLUMN: Chart + Positions */}
-        <div className="flex-[3.5] flex flex-col gap-1 min-w-0">
+        <div className={`${mobilePane === 'chart' ? 'flex' : 'hidden'} lg:flex w-full lg:flex-[3.5] flex-col gap-1 min-w-0`}>
           {/* Chart Section */}
           <div className={chartFocus
             ? 'fixed inset-0 z-[60] bg-white dark:bg-[#0d1b2f] flex flex-col'
@@ -615,7 +627,7 @@ export default function PerpetualsView() {
         </div>
 
         {/* MIDDLE COLUMN: real order book and recent trades from Extended */}
-        <div className="w-[280px] bg-white dark:bg-[#12233a] border border-slate-200 dark:border-[#22344c] flex flex-col shrink-0">
+        <div className={`${mobilePane === 'book' ? 'flex' : 'hidden'} lg:flex w-full lg:w-[280px] min-h-[460px] lg:min-h-0 bg-white dark:bg-[#12233a] border border-slate-200 dark:border-[#22344c] flex-col shrink-0`}>
           <div className="flex items-center gap-4 px-3 pt-2 border-b border-slate-200 dark:border-[#22344c]">
             <button onClick={() => setActiveOrderbookTab('OrderBook')} className={`text-xs font-semibold border-b-2 py-1 transition-colors ${activeOrderbookTab === 'OrderBook' ? 'border-[#e5c07b] text-[#e5c07b]' : 'border-transparent text-slate-500 dark:text-[#94a3b8] hover:text-slate-900 dark:text-white'}`}>Order Book</button>
             <button onClick={() => setActiveOrderbookTab('RecentTrades')} className={`text-xs font-semibold border-b-2 py-1 transition-colors ${activeOrderbookTab === 'RecentTrades' ? 'border-[#e5c07b] text-[#e5c07b]' : 'border-transparent text-slate-500 dark:text-[#94a3b8] hover:text-slate-900 dark:text-white'}`}>Recent Trades</button>
@@ -691,7 +703,7 @@ export default function PerpetualsView() {
         </div>
 
         {/* RIGHT COLUMN: Order Entry */}
-        <div className="w-[320px] bg-white dark:bg-[#12233a] border-l border-slate-200 dark:border-[#22344c] flex flex-col overflow-y-auto shrink-0 p-3">
+        <div className={`${mobilePane === 'trade' ? 'flex' : 'hidden'} lg:flex w-full lg:w-[320px] bg-white dark:bg-[#12233a] lg:border-l border-slate-200 dark:border-[#22344c] flex-col lg:overflow-y-auto shrink-0 p-3`}>
           
           {/* Top Tabs */}
           <div className="flex justify-between items-center border-b border-slate-200 dark:border-[#22344c] mb-3 pb-0">

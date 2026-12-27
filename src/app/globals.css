@@ -111,3 +111,7 @@ html.dark body {
   background-image: linear-gradient(180deg, #0d1b2f 0%, #0d1b2f 58%, #122d45 100%);
   background-attachment: fixed;
 }
+
+/* Hide the scrollbar on rows that scroll sideways, such as the price tape and the header stats. */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
