@@ -866,7 +866,7 @@ export default function PerpetualsView() {
                    const pct = parseInt(e.target.value);
                    if (hlBalance <= 0) {
                      if (pct > 0) {
-                       addNotification('warning', 'Empty Margin', 'You must deposit USDC into your Vault to trade.');
+                       addNotification('warning', 'No balance yet', 'Add USDC to your trading account first. Tap + next to Avbl to deposit.');
                        e.target.value = "0";
                      }
                      return;
