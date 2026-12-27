@@ -447,9 +447,11 @@ export function useExtended(walletAddress: string) {
     async (args: {
       symbol: string;
       side: 'BUY' | 'SELL';
-      type: 'MARKET' | 'LIMIT';
+      type: 'MARKET' | 'LIMIT' | 'CONDITIONAL';
       size: number;
       price?: number;
+      /** Stop limit only: the order is placed on the book at `price` once the market trades through this level. */
+      triggerPrice?: number;
       leverage?: number;
       reduceOnly?: boolean;
       takeProfit?: number;
@@ -461,6 +463,17 @@ export function useExtended(walletAddress: string) {
         const marketName = toMarketName(args.symbol);
         const [market] = await extendedRequest<ExtendedMarket[]>('/api/v1/info/markets', { query: { market: marketName } });
         if (!market || !market.active) throw new Error(`${marketName} is not available on Extended`);
+
+        // A stop limit order waits for the trigger price, then sits on the book as a limit order.
+        let trigger: { triggerPrice: string; direction: 'UP' | 'DOWN' } | undefined;
+        if (args.type === 'CONDITIONAL') {
+          if (!(args.triggerPrice && args.triggerPrice > 0)) throw new Error('Enter a trigger price for the stop limit order');
+          if (!(args.price && args.price > 0)) throw new Error('Enter a limit price for the stop limit order');
+          const mark = num(market.marketStats?.markPrice);
+          if (!(mark > 0)) throw new Error('Could not read the current price. Try again in a moment.');
+          if (args.triggerPrice === mark) throw new Error('The trigger price is the same as the current price. Choose a different level.');
+          trigger = { triggerPrice: String(args.triggerPrice), direction: args.triggerPrice > mark ? 'UP' : 'DOWN' };
+        }
 
         if (args.leverage && !args.reduceOnly) {
           await extendedRequest('/api/v1/user/leverage', {
@@ -491,7 +504,7 @@ export function useExtended(walletAddress: string) {
           const fit = maxAffordableQty({
             market,
             side: args.side,
-            type: args.type,
+            type: args.type === 'CONDITIONAL' ? 'LIMIT' : args.type,
             limitPrice: args.price !== undefined ? String(args.price) : undefined,
             leverage: args.leverage ?? 1,
             available,
@@ -523,6 +536,7 @@ export function useExtended(walletAddress: string) {
             qty: String(size),
             price: args.price !== undefined ? String(args.price) : undefined,
             reduceOnly: args.reduceOnly,
+            trigger,
             takeProfit: args.takeProfit ? { triggerPrice: String(args.takeProfit) } : undefined,
             stopLoss: args.stopLoss ? { triggerPrice: String(args.stopLoss) } : undefined,
             takerFeeRate,
@@ -534,6 +548,12 @@ export function useExtended(walletAddress: string) {
         setTimeout(refresh, 1500);
         setTimeout(() => void refreshHistory(), 2000);
         setTimeout(() => void refreshHistory(), 7000);
+        if (trigger) {
+          return {
+            success: true,
+            message: `Stop limit ${args.side === 'BUY' ? 'buy' : 'sell'} placed for ${body.qty} ${marketName}. It triggers when the price reaches ${trigger.triggerPrice}${trimmedNote}`,
+          };
+        }
         return { success: true, message: `${args.side === 'BUY' ? 'Buy' : 'Sell'} order sent for ${body.qty} ${marketName}${trimmedNote}` };
       } catch (e) {
         return { success: false, message: messageOf(e) };
@@ -545,7 +565,7 @@ export function useExtended(walletAddress: string) {
   );
 
   const placeOrder = useCallback(
-    (args: { symbol: string; side: 'LONG' | 'SHORT'; type: 'MARKET' | 'LIMIT'; size: number; price?: number; leverage?: number; takeProfit?: number; stopLoss?: number }) =>
+    (args: { symbol: string; side: 'LONG' | 'SHORT'; type: 'MARKET' | 'LIMIT' | 'CONDITIONAL'; size: number; price?: number; triggerPrice?: number; leverage?: number; takeProfit?: number; stopLoss?: number }) =>
       submitOrder({ ...args, side: args.side === 'LONG' ? 'BUY' : 'SELL' }),
     [submitOrder],
   );

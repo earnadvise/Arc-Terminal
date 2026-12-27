@@ -82,10 +82,11 @@ export default function PerpetualsView() {
   const [draftOn, setDraftOn] = useState(false);
   const [draftTp, setDraftTp] = useState<number | undefined>();
   const [draftSl, setDraftSl] = useState<number | undefined>();
-  const [orderType, setOrderType] = useState<'Market' | 'Limit'>('Market');
+  const [orderType, setOrderType] = useState<'Market' | 'Limit' | 'Stop Limit'>('Market');
   
   const [tradeSide, setTradeSide] = useState<'LONG' | 'SHORT'>('LONG');
   const [inputPrice, setInputPrice] = useState<string>(activePair.lastPrice.toString());
+  const [inputTrigger, setInputTrigger] = useState('');
   const [inputSize, setInputSize] = useState<string>('1.0');
   const [activeBottomTab, setActiveBottomTab] = useState<'Positions' | 'OpenOrders' | 'TradeHistory'>('Positions');
   const [activeOrderbookTab, setActiveOrderbookTab] = useState<'OrderBook'|'RecentTrades'>('OrderBook');
@@ -172,11 +173,12 @@ export default function PerpetualsView() {
   }, [activePair.symbol]);
 
   const parsedPrice = parseFloat(inputPrice) || activePair.lastPrice;
+  const parsedTrigger = parseFloat(inputTrigger) || 0;
   const parsedSize = parseFloat(inputSize) || 0;
 
   // Entry TP/SL: start at sensible prices so the lines appear on the chart ready to drag.
   const prefillEntryExits = () => {
-    const ref = orderType === 'Limit' && parsedPrice > 0 ? parsedPrice : activePair.lastPrice;
+    const ref = orderType !== 'Market' && parsedPrice > 0 ? parsedPrice : activePair.lastPrice;
     if (!(ref > 0)) return;
     const long = tradeSide === 'LONG';
     setEntryTp(entryPx(ref * (long ? 1.02 : 0.98)));
@@ -196,9 +198,10 @@ export default function PerpetualsView() {
 
   const handlePlaceOrder = async (side: 'LONG' | 'SHORT') => {
     if (!walletConnected) { addNotification('error', 'Wallet', 'Connect your wallet first.'); return; }
-    if (orderType !== 'Market' && orderType !== 'Limit') {
-      addNotification('warning', 'Order type', `${orderType} orders are not available yet. Use Market or Limit.`);
-      return;
+    if (orderType === 'Stop Limit') {
+      if (!(parsedTrigger > 0)) { addNotification('error', 'Stop limit', 'Enter a trigger price.'); return; }
+      if (!(parsedPrice > 0)) { addNotification('error', 'Stop limit', 'Enter a limit price.'); return; }
+      if (exitsOpen) { addNotification('warning', 'Stop limit', 'Take profit and stop loss cannot be attached to a stop limit order. Untick them, or set them once the order has filled.'); return; }
     }
     if (Object.keys(ext.maxLeverage).length > 0 && !(activePair.symbol in ext.maxLeverage)) {
       addNotification('error', 'Market', `${activePair.symbol} is not available to trade on Extended yet.`);
@@ -207,7 +210,7 @@ export default function PerpetualsView() {
     if (parsedSize <= 0) { addNotification('error', 'Order', 'Enter a size.'); return; }
     const tp = exitsOpen && entryTp ? parseFloat(entryTp) : undefined;
     const sl = exitsOpen && entrySl ? parseFloat(entrySl) : undefined;
-    const entryRef = orderType === 'Limit' ? parsedPrice : activePair.lastPrice;
+    const entryRef = orderType !== 'Market' ? parsedPrice : activePair.lastPrice;
     const long = side === 'LONG';
     if ((tp !== undefined && (isNaN(tp) || tp <= 0)) || (sl !== undefined && (isNaN(sl) || sl <= 0))) {
       addNotification('error', 'TP/SL', 'Enter valid take profit and stop loss prices.'); return;
@@ -220,10 +223,10 @@ export default function PerpetualsView() {
     }
     // Catch an order that Extended would reject for cost, and say what size fits instead.
     const notional = parsedSize * entryRef;
-    const needed = notional * orderCostPerUnit(leverage, orderType !== 'Limit');
+    const needed = notional * orderCostPerUnit(leverage, orderType === 'Market');
     // The order is trimmed automatically when it is only a little over; refuse only clearly oversized orders here.
     if (ext.hasSession && needed > hlBalance * 1.15) {
-      const fits = Math.max(0, Math.floor(((hlBalance * 0.98) / orderCostPerUnit(leverage, orderType !== 'Limit') / entryRef) * 10000) / 10000);
+      const fits = Math.max(0, Math.floor(((hlBalance * 0.98) / orderCostPerUnit(leverage, orderType === 'Market') / entryRef) * 10000) / 10000);
       addNotification('error', 'Not enough balance', `This order needs about $${needed.toFixed(2)} (margin plus the price buffer and fees) but you have $${hlBalance.toFixed(2)}. At ${leverage}x, up to about ${fits} ${activePair.symbol.split('-')[0]} fits.`);
       return;
     }
@@ -231,9 +234,10 @@ export default function PerpetualsView() {
     const res = await ext.placeOrder({
       symbol: activePair.symbol,
       side,
-      type: orderType === 'Market' ? 'MARKET' : 'LIMIT',
+      type: orderType === 'Market' ? 'MARKET' : orderType === 'Stop Limit' ? 'CONDITIONAL' : 'LIMIT',
       size: parsedSize,
-      price: orderType === 'Limit' ? parsedPrice : undefined,
+      price: orderType !== 'Market' ? parsedPrice : undefined,
+      triggerPrice: orderType === 'Stop Limit' ? parsedTrigger : undefined,
       leverage,
       takeProfit: tp,
       stopLoss: sl,
@@ -708,7 +712,7 @@ export default function PerpetualsView() {
           {/* Top Tabs */}
           <div className="flex justify-between items-center border-b border-slate-200 dark:border-[#22344c] mb-3 pb-0">
             <div className="flex gap-4">
-              {(['Market', 'Limit'] as const).map(t => (
+              {(['Market', 'Limit', 'Stop Limit'] as const).map(t => (
                 <button
                   key={t}
                   onClick={() => setOrderType(t as any)}
@@ -810,17 +814,36 @@ export default function PerpetualsView() {
             </div>
           </div>
           <div className="space-y-3 mb-4">
+            {orderType === 'Stop Limit' && (
+              <div className="relative">
+                <label className="absolute left-3 top-2 text-[10px] font-bold text-slate-500 dark:text-[#94a3b8] uppercase">Trigger</label>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={inputTrigger}
+                  onChange={e => setInputTrigger(e.target.value)}
+                  placeholder={activePair.lastPrice > 0 ? String(activePair.lastPrice) : ''}
+                  className="w-full pl-[60px] pr-12 py-2 bg-slate-100 dark:bg-[#18293f] border border-slate-200 dark:border-[#22344c] rounded focus:border-[#e5c07b] text-sm text-slate-900 dark:text-white number-mono outline-none"
+                />
+                <span className="absolute right-3 top-2 text-xs font-bold text-slate-500 dark:text-[#94a3b8]">USDC</span>
+              </div>
+            )}
             <div className="relative">
-              <label className="absolute left-3 top-2 text-[10px] font-bold text-slate-500 dark:text-[#94a3b8] uppercase">Price</label>
+              <label className="absolute left-3 top-2 text-[10px] font-bold text-slate-500 dark:text-[#94a3b8] uppercase">{orderType === 'Stop Limit' ? 'Limit' : 'Price'}</label>
               <input
                 type="text"
                 value={orderType === 'Market' ? 'Market' : inputPrice}
                 onChange={e => orderType !== 'Market' && setInputPrice(e.target.value)}
                 disabled={orderType === 'Market'}
-                className="w-full pl-[50px] pr-12 py-2 bg-slate-100 dark:bg-[#18293f] border border-slate-200 dark:border-[#22344c] rounded focus:border-[#e5c07b] text-sm text-slate-900 dark:text-white number-mono outline-none disabled:opacity-50"
+                className={`w-full ${orderType === 'Stop Limit' ? 'pl-[60px]' : 'pl-[50px]'} pr-12 py-2 bg-slate-100 dark:bg-[#18293f] border border-slate-200 dark:border-[#22344c] rounded focus:border-[#e5c07b] text-sm text-slate-900 dark:text-white number-mono outline-none disabled:opacity-50`}
               />
               <span className="absolute right-3 top-2 text-xs font-bold text-slate-500 dark:text-[#94a3b8]">USDC</span>
             </div>
+            {orderType === 'Stop Limit' && (
+              <p className="text-[10px] leading-snug text-slate-500 dark:text-[#94a3b8]">
+                When the market price reaches the trigger, a limit order is placed at your limit price. For a stop loss, set the limit slightly past the trigger so it fills.
+              </p>
+            )}
 
             <div className="relative">
               <label className="absolute left-3 top-2 text-[10px] font-bold text-slate-500 dark:text-[#94a3b8] uppercase">Size</label>

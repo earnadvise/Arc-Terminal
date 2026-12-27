@@ -26,11 +26,13 @@ export interface SigningAccount {
 export interface OrderRequest {
   market: ExtendedMarket;
   side: 'BUY' | 'SELL';
-  type: 'LIMIT' | 'MARKET';
+  type: 'LIMIT' | 'MARKET' | 'CONDITIONAL';
   qty: string;
   /** Required for LIMIT. For MARKET it is ignored and a crossing price is derived from the book. */
   price?: string;
   reduceOnly?: boolean;
+  /** Required for CONDITIONAL (stop limit): the order is sent to the book as a limit order once the trigger price is reached. */
+  trigger?: { triggerPrice: string; direction: 'UP' | 'DOWN' };
   takerFeeRate: string;
   builderId: number;
   builderFee: string;
@@ -155,6 +157,8 @@ export function buildSignedOrder(account: SigningAccount, req: OrderRequest, now
           isBuy ? Decimal.ROUND_DOWN : Decimal.ROUND_UP,
         );
   if (!price.gt(0)) throw new Error('Invalid order price');
+  if (req.type === 'CONDITIONAL' && !req.trigger) throw new Error('A stop limit order needs a trigger price');
+  if (req.type === 'CONDITIONAL' && (req.takeProfit || req.stopLoss)) throw new Error('Take profit and stop loss cannot be attached to a stop limit order');
 
   const hasExits = Boolean(req.takeProfit || req.stopLoss);
   // Compare exits with where the trade will actually open: the limit price, or the current best price for a market order.
@@ -208,6 +212,16 @@ export function buildSignedOrder(account: SigningAccount, req: OrderRequest, now
     settlement: main.settlement,
     debuggingAmounts: main.debuggingAmounts,
     reduceOnly: req.reduceOnly ?? false,
+    ...(req.type === 'CONDITIONAL' && req.trigger
+      ? {
+          trigger: {
+            triggerPrice: stepRound(new Decimal(req.trigger.triggerPrice), market.tradingConfig.minPriceChange, Decimal.ROUND_HALF_UP).toString(),
+            triggerPriceType: 'MARK',
+            direction: req.trigger.direction,
+            executionPriceType: 'LIMIT',
+          },
+        }
+      : {}),
     ...(hasExits ? { tpSlType: 'ORDER' } : {}),
     ...(req.takeProfit ? { takeProfit: leg('TP', req.takeProfit.triggerPrice) } : {}),
     ...(req.stopLoss ? { stopLoss: leg('SL', req.stopLoss.triggerPrice) } : {}),
