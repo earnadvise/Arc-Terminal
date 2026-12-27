@@ -6,7 +6,8 @@ import {
   Wallet, Coins, ChevronDown, LogOut, ShieldAlert,
   Home as HomeIcon, Activity, Compass, History as HistIcon,
   ArrowLeftRight, Network, Vault as VaultIcon, Bot, Link as LinkIcon, DollarSign, Gift, Gauge
-, Sun, Moon } from 'lucide-react';
+, Sun, Moon, Menu, X as CloseIcon } from 'lucide-react';
+import { pathFor } from '@/lib/routes';
 import { motion, AnimatePresence } from 'framer-motion';
 
 export default function Navbar() {
@@ -20,6 +21,18 @@ export default function Navbar() {
   const [isWalletModalOpen, setIsWalletModalOpen] = useState(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isMoreOpen, setIsMoreOpen] = useState(false);
+  const [isMobileOpen, setIsMobileOpen] = useState(false);
+
+  // Real links: a plain click switches screen without a reload, and "open in new tab" works.
+  const go = (e: React.MouseEvent, tab: AppTab) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setActiveTab(tab);
+    setIsDropdownOpen(false);
+    setIsMoreOpen(false);
+    setIsMobileOpen(false);
+  };
 
   const mainNavItems: { id: AppTab; label: string; icon: React.ReactNode }[] = [
     { id: 'Home',       label: 'Home',       icon: <HomeIcon size={15} /> },
@@ -43,38 +56,34 @@ export default function Navbar() {
     <>
 
       
-      <header className="sticky top-0 z-40 w-full border-b border-slate-200 dark:border-[#1f2f44] bg-sky-50/80 dark:bg-[#0d1b2f]/80 backdrop-blur-md px-6 py-3 flex items-center justify-between">
+      <header className="sticky top-0 z-40 w-full border-b border-slate-200 dark:border-[#1f2f44] bg-sky-50/80 dark:bg-[#0d1b2f]/80 backdrop-blur-md px-3 sm:px-6 py-2.5 md:py-3 flex items-center justify-between gap-2">
         {/* Logo */}
-        <div className="flex items-center gap-8">
-          <div
-            className="flex items-center gap-1 cursor-pointer group"
-            onClick={() => setActiveTab('Home')}
+        <div className="flex items-center gap-3 md:gap-8 min-w-0">
+          <a
+            href={pathFor('Home')}
+            className="flex items-center gap-1 cursor-pointer group shrink-0"
+            onClick={(e) => go(e, 'Home')}
           >
             <img 
               src="/logo.jpg" 
               alt="Arc Terminal Logo" 
               className="w-10 h-10 rounded-lg shadow-md shadow-violet-200 group-hover:scale-105 transition-transform duration-200 object-cover" 
             />
-            <span className="text-lg font-bold tracking-wider bg-gradient-to-r from-slate-900 to-slate-500 bg-clip-text text-transparent group-hover:text-slate-900 dark:hover:text-white dark:text-white transition-colors">
+            <span className="hidden sm:inline text-base md:text-lg font-bold tracking-wider bg-gradient-to-r from-slate-900 to-slate-500 bg-clip-text text-transparent group-hover:text-slate-900 dark:hover:text-white dark:text-white transition-colors">
               ARC TERMINAL AI
             </span>
-          </div>
+          </a>
 
           {/* Nav Links */}
-          <nav className="flex flex-wrap items-center gap-1">
+          <nav className="hidden md:flex flex-wrap items-center gap-1">
             {mainNavItems.map(item => {
               const isActive = activeTab === item.id;
               
               const navButton = (
-                <button
+                <a
                   key={item.id}
-                  type="button"
-                  onClick={(e) => { 
-                    e.preventDefault(); 
-                    e.stopPropagation(); 
-                    setActiveTab(item.id); 
-                    setIsDropdownOpen(false); 
-                  }}
+                  href={pathFor(item.id)}
+                  onClick={(e) => go(e, item.id)}
                   className={`relative px-4 py-1.5 rounded-md text-sm font-medium tracking-wide flex items-center gap-1.5 transition-all duration-200 ${
                     isActive ? 'text-slate-900 dark:text-white' : 'text-slate-500 dark:text-[#94a3b8] hover:text-slate-700 dark:hover:text-slate-300 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1f2f44] dark:bg-[#1f2f44]/50'
                   }`}
@@ -88,14 +97,15 @@ export default function Navbar() {
                       transition={{ type: 'spring', stiffness: 380, damping: 30 }}
                     />
                   )}
-                </button>
+                </a>
               );
 
               if (item.id === 'Portfolio') {
                 return (
                   <React.Fragment key="PortfolioWithEarn">
-                    <button
-                      onClick={() => setActiveTab('Earn')}
+                    <a
+                      href={pathFor('Earn')}
+                      onClick={(e) => go(e, 'Earn')}
                       className={`relative px-4 py-1.5 mr-1 rounded-md text-sm font-medium tracking-wide flex items-center gap-1.5 transition-all duration-200 ${
                         activeTab === 'Earn'
                           ? 'bg-slate-100 dark:bg-[#1f2f44] text-slate-900 dark:text-white'
@@ -104,7 +114,7 @@ export default function Navbar() {
                     >
                       <DollarSign size={15} className={activeTab === 'Earn' ? "text-[#8b5cf6]" : ""} />
                       <span>Earn</span>
-                    </button>
+                    </a>
                     {navButton}
                   </React.Fragment>
                 );
@@ -144,13 +154,14 @@ export default function Navbar() {
                   >
                     <div className="flex flex-col py-1">
                       {moreNavItems.map(item => (
-                        <button
+                        <a
                           key={item.id}
-                          onClick={(e) => { e.preventDefault(); e.stopPropagation(); setActiveTab(item.id); setIsMoreOpen(false); }}
+                          href={pathFor(item.id)}
+                          onClick={(e) => go(e, item.id)}
                           className={`flex items-center gap-2 px-4 py-2 text-sm text-left hover:bg-slate-50 dark:bg-[#0d1b2f] transition-colors ${activeTab === item.id ? 'text-[#8b5cf6] bg-slate-50/50 dark:bg-[#0d1b2f]/50 font-medium' : 'text-slate-700 dark:text-slate-200'}`}
                         >
                           {item.icon} {item.label}
-                        </button>
+                        </a>
                       ))}
                     </div>
                   </motion.div>
@@ -161,7 +172,7 @@ export default function Navbar() {
         </div>
 
         {/* Right Controls */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           
           {/* Theme Toggle */}
           <button
@@ -176,7 +187,7 @@ export default function Navbar() {
           {/* Network Selector & Wallet */}
           {walletConnected ? (
             <div className="flex items-center gap-2">
-              <div className="relative group cursor-not-allowed">
+              <div className="relative group cursor-not-allowed hidden sm:block">
                 <button
                   className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white dark:bg-[#14253d] border border-slate-200 dark:border-[#1f2f44] text-sm font-medium text-slate-900 dark:text-white transition-all duration-200 opacity-90"
                 >
@@ -193,7 +204,7 @@ export default function Navbar() {
               <div className="relative">
                 <button
                   onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                  className="flex items-center gap-2 px-4 py-1.5 rounded-lg bg-white dark:bg-[#14253d] border border-slate-200 dark:border-[#1f2f44] hover:border-[#3b82f6]/50 text-sm font-medium text-slate-900 dark:text-white transition-all duration-200"
+                  className="flex items-center gap-2 px-2.5 sm:px-4 py-1.5 rounded-lg bg-white dark:bg-[#14253d] border border-slate-200 dark:border-[#1f2f44] hover:border-[#3b82f6]/50 text-sm font-medium text-slate-900 dark:text-white transition-all duration-200"
                 >
                   <div className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)]" />
                   <span className="number-mono text-xs">
@@ -210,7 +221,7 @@ export default function Navbar() {
                     exit={{ opacity: 0, y: 10 }}
                     className="absolute right-0 mt-2 w-56 rounded-xl bg-white dark:bg-[#14253d] border border-slate-200 dark:border-[#1f2f44] p-3 shadow-2xl z-50"
                   >
-                    <div className="text-xs text-slate-500 dark:text-[#94a3b8] mb-2 px-1">Margin Balance</div>
+                    <div className="text-xs text-slate-500 dark:text-[#94a3b8] mb-2 px-1">Wallet balance (USDC on Arc)</div>
                     <div className="number-mono text-lg font-bold text-slate-900 dark:text-white mb-3 px-1">
                       ${balances.USDC.toLocaleString(undefined, { minimumFractionDigits: 2 })}{' '}
                       <span className="text-xs text-[#8b5cf6]">USDC</span>
@@ -236,13 +247,70 @@ export default function Navbar() {
           ) : (
             <button
               onClick={() => setIsWalletModalOpen(true)}
-              className="flex items-center gap-2 px-4 py-1.5 rounded-lg bg-gradient-to-r from-[#3b82f6] to-[#8b5cf6] hover:from-[#4f8ff7] hover:to-[#996cf7] text-slate-900 dark:text-white text-sm font-semibold shadow-[0_0_15px_rgba(59,130,246,0.3)] transition-all duration-200"
+              className="flex items-center gap-2 px-3 sm:px-4 py-1.5 rounded-lg bg-gradient-to-r from-[#3b82f6] to-[#8b5cf6] hover:from-[#4f8ff7] hover:to-[#996cf7] text-slate-900 dark:text-white text-sm font-semibold shadow-[0_0_15px_rgba(59,130,246,0.3)] transition-all duration-200 whitespace-nowrap"
             >
-              <Wallet size={16} /> Connect Wallet
+              <Wallet size={16} /> <span className="hidden sm:inline">Connect Wallet</span><span className="sm:hidden">Connect</span>
             </button>
           )}
+
+          {/* Menu button (phones and small tablets) */}
+          <button
+            type="button"
+            aria-label={isMobileOpen ? 'Close menu' : 'Open menu'}
+            onClick={() => setIsMobileOpen(v => !v)}
+            className="md:hidden flex items-center justify-center w-9 h-9 rounded-lg bg-white dark:bg-[#14253d] border border-slate-200 dark:border-[#1f2f44] text-slate-700 dark:text-white"
+          >
+            {isMobileOpen ? <CloseIcon size={18} /> : <Menu size={18} />}
+          </button>
         </div>
       </header>
+
+      {/* Phone menu: every screen, each with its own address */}
+      <AnimatePresence>
+        {isMobileOpen && (
+          <motion.nav
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            className="md:hidden sticky top-[53px] z-30 w-full border-b border-slate-200 dark:border-[#1f2f44] bg-sky-50 dark:bg-[#0d1b2f] px-3 py-3 grid grid-cols-2 gap-2 shadow-lg"
+          >
+            {[...mainNavItems, { id: 'Earn' as AppTab, label: 'Earn', icon: <DollarSign size={15} /> }, ...moreNavItems].map(item => (
+              <a
+                key={item.id}
+                href={pathFor(item.id)}
+                onClick={(e) => go(e, item.id)}
+                className={`flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm font-medium border ${
+                  activeTab === item.id
+                    ? 'border-[#8b5cf6]/40 bg-[#8b5cf6]/10 text-slate-900 dark:text-white'
+                    : 'border-slate-200 dark:border-[#1f2f44] bg-white dark:bg-[#14253d] text-slate-600 dark:text-[#94a3b8]'
+                }`}
+              >
+                {item.icon}{item.label}
+              </a>
+            ))}
+          </motion.nav>
+        )}
+      </AnimatePresence>
+
+      {/* Phone tab bar: the five screens people use most */}
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 grid grid-cols-5 border-t border-slate-200 dark:border-[#1f2f44] bg-sky-50/95 dark:bg-[#0d1b2f]/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]">
+        {([
+          { id: 'Perpetuals' as AppTab, label: 'Trade', icon: <Activity size={18} /> },
+          { id: 'Swap' as AppTab, label: 'Swap', icon: <ArrowLeftRight size={18} /> },
+          { id: 'Bridge' as AppTab, label: 'Bridge', icon: <Network size={18} /> },
+          { id: 'Earn' as AppTab, label: 'Earn', icon: <DollarSign size={18} /> },
+          { id: 'Portfolio' as AppTab, label: 'Portfolio', icon: <Compass size={18} /> },
+        ]).map(item => (
+          <a
+            key={item.id}
+            href={pathFor(item.id)}
+            onClick={(e) => go(e, item.id)}
+            className={`flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-semibold ${activeTab === item.id ? 'text-[#8b5cf6]' : 'text-slate-500 dark:text-[#94a3b8]'}`}
+          >
+            {item.icon}{item.label}
+          </a>
+        ))}
+      </nav>
 
       {/* Wallet Modal */}
       <AnimatePresence>

@@ -328,7 +328,8 @@ export default function PortfolioView() {
             <span className="text-[10px] text-slate-500 dark:text-[#94a3b8]">{positions.length} Open Position{positions.length !== 1 ? 's' : ''}</span>
           </div>
 
-          <table className="w-full text-left text-xs">
+          <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px] text-left text-xs">
             <thead>
               <tr className="text-slate-400 dark:text-slate-500 border-b border-slate-200 dark:border-[#1f2f44] pb-2 font-bold uppercase text-[10px]">
                 <th className="py-2">Symbol</th>
@@ -385,6 +386,7 @@ export default function PortfolioView() {
               )}
             </tbody>
           </table>
+          </div>
         </div>
 
       </section>

@@ -20,7 +20,7 @@ import ReferView      from '@/components/views/ReferView';
 import { Info, CheckCircle2, AlertTriangle, XCircle, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
-export default function Home() {
+export default function AppShell() {
   const { activeTab, notifications, dismissNotification } = useAppState();
 
   const renderView = () => {
@@ -59,7 +59,7 @@ export default function Home() {
   };
 
   return (
-    <div className="flex flex-col min-h-screen bg-gradient-to-br from-sky-100 to-sky-300 dark:from-[#08111f] dark:to-[#08111f]">
+    <div className="flex flex-col min-h-screen pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0 bg-gradient-to-br from-sky-100 to-sky-300 dark:from-[#08111f] dark:to-[#08111f]">
       <Navbar />
 
       <div className="flex-1 flex flex-col">

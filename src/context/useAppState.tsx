@@ -1,5 +1,7 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
+import { tabFromPath, pathFor, normalizePath } from '@/lib/routes';
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import {
   Market,
@@ -86,7 +88,17 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   }, [isDarkMode]);
 
 
-  const [activeTab, setActiveTab] = useState<AppTab>('Home');
+  const pathname = usePathname();
+  const [activeTab, setActiveTabState] = useState<AppTab>(() => tabFromPath(pathname));
+  // Follow the address bar: the back and forward buttons, and links opened directly.
+  useEffect(() => { setActiveTabState(tabFromPath(pathname)); }, [pathname]);
+  const setActiveTab = (tab: AppTab) => {
+    setActiveTabState(tab);
+    if (typeof window === 'undefined') return;
+    const path = pathFor(tab);
+    if (normalizePath(window.location.pathname) !== path) window.history.pushState(null, '', path);
+    window.scrollTo({ top: 0 });
+  };
   // Start with one empty placeholder. The real list is Extended's markets, loaded from /api/prices in a moment.
   const [markets, setMarkets] = useState<Market[]>(() =>
     initialMarkets.filter(m => m.symbol === 'BTC-PERP').map(m => ({ ...m, symbol: 'BTC-USD', lastPrice: 0, prevPrice: 0, change24h: 0, volume24h: 0, openInterest: 0, fundingRate: 0, high24h: 0, low24h: 0 })),
