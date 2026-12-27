@@ -1,11 +1,11 @@
 {
-  "name": "Arc Terminal",
-  "short_name": "Arc",
-  "description": "Arc Terminal App",
+  "name": "ArcTerminalAI",
+  "short_name": "ArcTerminal",
+  "description": "Trade perps on Arc and settle in USDC. Swap, bridge and earn too.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#030304",
-  "theme_color": "#000000",
+  "background_color": "#0d1b2f",
+  "theme_color": "#0d1b2f",
   "icons": [
     {
       "src": "/logo.jpg",
