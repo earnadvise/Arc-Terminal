@@ -85,7 +85,7 @@ export default function Navbar() {
                   href={pathFor(item.id)}
                   onClick={(e) => go(e, item.id)}
                   className={`relative px-4 py-1.5 rounded-md text-sm font-medium tracking-wide flex items-center gap-1.5 transition-all duration-200 ${
-                    isActive ? 'text-slate-900 dark:text-white' : 'text-slate-500 dark:text-[#94a3b8] hover:text-slate-700 dark:hover:text-slate-300 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1f2f44] dark:bg-[#1f2f44]/50'
+                    isActive ? 'text-slate-900 dark:text-white' : 'text-slate-500 dark:text-[#94a3b8] hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1f2f44] dark:hover:text-white dark:bg-[#1f2f44]/50'
                   }`}
                 >
                   {item.icon}
@@ -109,7 +109,7 @@ export default function Navbar() {
                       className={`relative px-4 py-1.5 mr-1 rounded-md text-sm font-medium tracking-wide flex items-center gap-1.5 transition-all duration-200 ${
                         activeTab === 'Earn'
                           ? 'bg-slate-100 dark:bg-[#1f2f44] text-slate-900 dark:text-white'
-                          : 'text-slate-500 dark:text-[#94a3b8] hover:text-slate-700 dark:hover:text-slate-300 dark:hover:bg-slate-100 dark:hover:bg-[#1f2f44]/50'
+                          : 'text-slate-500 dark:text-[#94a3b8] hover:text-slate-900 hover:bg-slate-100 dark:hover:text-white dark:hover:bg-[#1f2f44]'
                       }`}
                     >
                       <DollarSign size={15} className={activeTab === 'Earn' ? "text-[#8b5cf6]" : ""} />
@@ -130,7 +130,7 @@ export default function Navbar() {
                 type="button"
                 onClick={(e) => { e.preventDefault(); e.stopPropagation(); setIsMoreOpen(!isMoreOpen); }}
                 className={`relative px-4 py-1.5 rounded-md text-sm font-medium tracking-wide flex items-center gap-1.5 transition-all duration-200 ${
-                  moreNavItems.some(item => activeTab === item.id) ? 'text-slate-900 dark:text-white' : 'text-slate-500 dark:text-[#94a3b8] hover:text-slate-700 dark:hover:text-slate-300 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1f2f44] dark:bg-[#1f2f44]/50'
+                  moreNavItems.some(item => activeTab === item.id) ? 'text-slate-900 dark:text-white' : 'text-slate-500 dark:text-[#94a3b8] hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1f2f44] dark:hover:text-white dark:bg-[#1f2f44]/50'
                 }`}
               >
                 More <ChevronDown size={14} className={isMoreOpen ? 'rotate-180 transition-transform' : 'transition-transform'} />

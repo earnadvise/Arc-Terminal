@@ -441,7 +441,7 @@ export default function PerpetualsView() {
                         key={cat}
                         onClick={() => setCategoryFilter(cat)}
                         className={`flex-1 py-1 text-[10px] font-bold rounded ${
-                          categoryFilter === cat ? 'bg-[#e5c07b]/20 text-[#e5c07b]' : 'text-slate-500 dark:text-[#94a3b8] hover:text-slate-900 dark:text-white hover:bg-slate-200 dark:hover:bg-slate-200 dark:bg-[#1f2f44]'
+                          categoryFilter === cat ? 'bg-[#e5c07b]/20 text-[#e5c07b]' : 'text-slate-500 dark:text-[#94a3b8] hover:text-slate-900 dark:text-white hover:bg-slate-200 dark:hover:bg-[#1f2f44]'
                         }`}
                       >{cat}</button>
                     ))}
@@ -452,7 +452,7 @@ export default function PerpetualsView() {
                     <div
                       key={m.symbol}
                       onClick={async () => { setActivePairBySymbol(m.symbol); setShowMarketDropdown(false); }}
-                      className="flex items-center justify-between p-2 hover:bg-slate-200 dark:hover:bg-slate-200 dark:bg-[#1f2f44] cursor-pointer border-b border-slate-200 dark:border-[#22344c]/50"
+                      className="flex items-center justify-between p-2 hover:bg-slate-200 dark:hover:bg-[#1f2f44] cursor-pointer border-b border-slate-200 dark:border-[#22344c]/50"
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <button
@@ -1067,7 +1067,7 @@ export default function PerpetualsView() {
               </div>
             </div>
             <div className="p-4 bg-slate-50 dark:bg-[#0d1b2f] border-t border-slate-100 dark:border-[#22344c] flex gap-3">
-              <button onClick={() => setTpSlPosition(null)} className="flex-1 py-2.5 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 bg-white dark:bg-[#12233a] border border-slate-200 dark:border-[#22344c] hover:bg-slate-50 dark:hover:bg-slate-200 dark:hover:bg-slate-200 dark:bg-[#1f2f44] transition-colors">Cancel</button>
+              <button onClick={() => setTpSlPosition(null)} className="flex-1 py-2.5 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 bg-white dark:bg-[#12233a] border border-slate-200 dark:border-[#22344c] hover:bg-slate-50 dark:hover:bg-[#1f2f44] transition-colors">Cancel</button>
               <button disabled={ext.busy} onClick={async () => {
                 const tp = tpPrice ? parseFloat(tpPrice) : undefined;
                 const sl = slPrice ? parseFloat(slPrice) : undefined;
@@ -1164,7 +1164,7 @@ export default function PerpetualsView() {
                 }
                 setClosingPosition(null);
               }} className="flex-1 py-2.5 rounded-xl text-sm font-bold text-slate-900 dark:text-white bg-[#ef4444] hover:bg-[#dc2626] transition-colors shadow-lg shadow-[#ef4444]/30">Confirm Close</button>
-              <button onClick={() => setClosingPosition(null)} className="flex-1 py-2.5 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 bg-white dark:bg-[#12233a] border border-slate-200 dark:border-[#22344c] hover:bg-slate-50 dark:hover:bg-slate-200 dark:hover:bg-slate-200 dark:bg-[#1f2f44] transition-colors">Cancel</button>
+              <button onClick={() => setClosingPosition(null)} className="flex-1 py-2.5 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 bg-white dark:bg-[#12233a] border border-slate-200 dark:border-[#22344c] hover:bg-slate-50 dark:hover:bg-[#1f2f44] transition-colors">Cancel</button>
             </div>
           </div>
         </div>
@@ -1212,7 +1212,7 @@ export default function PerpetualsView() {
                     {positions.map(pos => {
                       const isGain = pos.unrealizedPnl >= 0;
                       return (
-                        <tr key={pos.id} className="hover:bg-slate-200 dark:hover:bg-slate-200 dark:bg-[#1f2f44]/50 transition-colors">
+                        <tr key={pos.id} className="hover:bg-slate-200 dark:hover:bg-[#1f2f44] transition-colors">
                           <td className="py-2 pl-4">
                             <button
                               type="button"
@@ -1232,7 +1232,7 @@ export default function PerpetualsView() {
                             {isGain ? '+' : ''}${pos.unrealizedPnl.toFixed(2)}
                           </td>
                           <td className="text-right pr-4 flex items-center justify-end gap-1 pt-2">
-                            <button onClick={() => { setTpPrice(''); setSlPrice(''); setTpSlPosition(pos); }} className="px-2 py-1 text-[10px] font-bold text-slate-500 dark:text-[#94a3b8] hover:text-slate-900 dark:text-white hover:bg-slate-200 dark:hover:bg-slate-200 dark:bg-[#1f2f44] border border-slate-200 dark:border-[#22344c] rounded transition-all" title="Set TP/SL">TP/SL</button>
+                            <button onClick={() => { setTpPrice(''); setSlPrice(''); setTpSlPosition(pos); }} className="px-2 py-1 text-[10px] font-bold text-slate-500 dark:text-[#94a3b8] hover:text-slate-900 dark:text-white hover:bg-slate-200 dark:hover:bg-[#1f2f44] border border-slate-200 dark:border-[#22344c] rounded transition-all" title="Set TP/SL">TP/SL</button>
                             <button onClick={() => setSharePosition(pos)} className="p-1 text-[#e5c07b] hover:bg-[#e5c07b]/10 border border-[#e5c07b]/30 rounded transition-all" title="Share PnL">
                               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
                             </button>
